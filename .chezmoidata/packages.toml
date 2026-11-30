@@ -396,19 +396,10 @@ on = ["darwin"]
 via = "mise"
 completions = { wrangler = "wrangler complete zsh" }
 
-[packages.hugo-extended]
-on = ["darwin"]
-via = "mise"
-completions = { hugo = "hugo completion zsh" }
-
 [packages.vacuum]
 on = ["darwin"]
 via = "mise"
 completions = { vacuum = "vacuum completion zsh" }
-
-[packages.actionlint]
-on = ["darwin"]
-via = "mise"
 
 [packages.trivy]
 on = ["darwin"]
