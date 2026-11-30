@@ -308,6 +308,12 @@ on = ["darwin"]
 brew = { cask = "tailscale-app" }
 completions = { tailscale = "tailscale completion zsh" }
 
+
+[packages.sing-box]
+on = ["darwin"]
+via = "mise"
+mise.version = "1.14.5"
+
 # -- dev toolchains (mise) ----------------------------------------------------
 # No completions on go, node, cmake, typescript: zsh-users/zsh-completions ships
 # _golang _node _cmake _tsc. None on usage, gopls, oxlint, oxfmt, actionlint, the

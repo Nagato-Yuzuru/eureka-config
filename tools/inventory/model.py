@@ -342,6 +342,18 @@ class ZshDoc(Strict):
     zsh: Zsh
 
 
+class Proxy(Strict):
+    """Local sing-box HTTP proxy SSOT: shared by sing-box config and shell proxy helpers."""
+
+    listen: NonEmpty
+    port: Annotated[int, Field(ge=1024, le=65535)]
+    noProxy: list[NonEmpty] = []
+
+
+class ProxyDoc(Strict):
+    proxy: Proxy
+
+
 ClaudeModel = Literal["haiku", "sonnet", "opus", "fable"]  # aliases Claude Code resolves
 
 
@@ -386,6 +398,7 @@ DOCS: dict[str, type[Strict]] = {
     "machines.toml": MachinesDoc,
     "xdg.toml": XdgDoc,
     "zsh.toml": ZshDoc,
+    "proxy.toml": ProxyDoc,
     "claude.toml": ClaudeDoc,
 }
 
