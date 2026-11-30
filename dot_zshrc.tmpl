@@ -166,6 +166,14 @@ export HOMEBREW_AUTO_UPDATE_SECS=3600
 
 autoload -Uz edit-command-line
 zle -N edit-command-line
+
+_osc52() { printf '\e]52;c;%s\a' "$(print -rn -- "$1" | base64 | tr -d '\n')" }
+_yank_line() { _osc52 "$BUFFER" }
+_yank_pwd()  { _osc52 "$PWD" }
+zle -N _yank_line; zle -N _yank_pwd
+bindkey '^X^Y' _yank_line
+bindkey '^X^P' _yank_pwd
+
 bindkey '^U' backward-kill-line
 bindkey '^X^E' edit-command-line
 
