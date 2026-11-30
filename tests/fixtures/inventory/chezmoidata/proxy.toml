@@ -1,0 +1,5 @@
+#:schema ../../../../.schema/proxy.json
+[proxy]
+listen = "127.0.0.1"
+port = 7890
+noProxy = ["localhost", "127.0.0.1", "::1"]

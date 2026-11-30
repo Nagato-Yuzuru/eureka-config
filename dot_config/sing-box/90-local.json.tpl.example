@@ -1,0 +1,15 @@
+{
+  "outbounds": [
+    {
+      "type": "socks",
+      "tag": "upstream",
+      "server": "{{ op://Vault/Item/host }}",
+      "server_port": {{ op://Vault/Item/port }},
+      "username": "{{ op://Vault/Item/username }}",
+      "password": "{{ op://Vault/Item/password }}"
+    }
+  ],
+  "route": {
+    "final": "upstream"
+  }
+}

@@ -1,0 +1,20 @@
+#:schema ../.schema/proxy.json
+# Local sing-box HTTP proxy SSOT.
+# Shared by dot_config/sing-box/10-base.json.tmpl and dot_zshrc.tmpl.
+# Upstream outbounds and domain routing rules live outside chezmoi in
+# ~/.config/sing-box/90-local.json (0600).
+[proxy]
+listen = "127.0.0.1"
+port = 7890
+noProxy = [
+  "localhost",
+  "127.0.0.1",
+  "::1",
+  ".local",
+  ".orb.local",
+  ".ts.net",
+  "10.0.0.0/8",
+  "172.16.0.0/12",
+  "192.168.0.0/16",
+  "100.64.0.0/10",
+]

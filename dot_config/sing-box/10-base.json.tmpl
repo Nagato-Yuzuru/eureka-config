@@ -1,0 +1,41 @@
+{
+  "$schema": "./schema.json",
+  "log": {
+    "level": "warn",
+    "timestamp": true
+  },
+  "dns": {
+    "servers": [
+      {
+        "type": "local",
+        "tag": "local"
+      }
+    ]
+  },
+  "inbounds": [
+    {
+      "type": "http",
+      "tag": "http-in",
+      "listen": {{ .proxy.listen | toJson }},
+      "listen_port": {{ .proxy.port }}
+    }
+  ],
+  "outbounds": [
+    {
+      "type": "direct",
+      "tag": "direct"
+    }
+  ],
+  "route": {
+    "rules": [
+      {
+        "ip_is_private": true,
+        "outbound": "direct"
+      },
+      {
+        "ip_cidr": ["100.64.0.0/10"],
+        "outbound": "direct"
+      }
+    ]
+  }
+}

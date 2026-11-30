@@ -1,0 +1,48 @@
+{
+  "$defs": {
+    "Proxy": {
+      "additionalProperties": false,
+      "description": "Local sing-box HTTP proxy SSOT: shared by sing-box config and shell proxy helpers.",
+      "properties": {
+        "listen": {
+          "minLength": 1,
+          "title": "Listen",
+          "type": "string"
+        },
+        "noProxy": {
+          "default": [],
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Noproxy",
+          "type": "array"
+        },
+        "port": {
+          "maximum": 65535,
+          "minimum": 1024,
+          "title": "Port",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "listen",
+        "port"
+      ],
+      "title": "Proxy",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "proxy": {
+      "$ref": "#/$defs/Proxy"
+    }
+  },
+  "required": [
+    "proxy"
+  ],
+  "title": "ProxyDoc",
+  "type": "object"
+}
