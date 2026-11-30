@@ -12,8 +12,11 @@ README.md
 {{ if ne .chezmoi.os "darwin" -}}
 .Brewfile
 .config/ghostty
+.config/sing-box
 .config/wezterm
 .config/1Password
+.jetbrains/acp.json
+Library/LaunchAgents/local.sing-box.plist
 {{ end -}}
 
 # Repo-only: pytest suite for modify_/run_ scripts, never deployed

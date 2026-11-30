@@ -1,0 +1,28 @@
+{{- $url := printf "http://%s:%d" .proxy.listen .proxy.port -}}
+{{- $noProxy := .proxy.noProxy | join "," -}}
+{
+  "$schema": "https://acp-protocol.dev/schemas/v1/config.schema.json",
+  "default_mcp_settings": {
+    "use_custom_mcp": true,
+    "use_idea_mcp": true
+  },
+  "agent_servers": {
+    "Claude Code": {
+      "command": {{ printf "%s/%s/mise/installs/npm-agentclientprotocol-claude-agent-acp/latest/bin/claude-agent-acp" .chezmoi.homeDir .xdg.dataHome | toJson }},
+      "args": [],
+      "env": {}
+    },
+    "Antigravity": {
+      "command": {{ printf "%s/%s/mise/installs/agy/latest/agy" .chezmoi.homeDir .xdg.dataHome | toJson }},
+      "args": ["acp"],
+      "env": {
+        "HTTP_PROXY": {{ $url | toJson }},
+        "HTTPS_PROXY": {{ $url | toJson }},
+        "http_proxy": {{ $url | toJson }},
+        "https_proxy": {{ $url | toJson }},
+        "NO_PROXY": {{ $noProxy | toJson }},
+        "no_proxy": {{ $noProxy | toJson }}
+      }
+    }
+  }
+}
