@@ -191,30 +191,7 @@ bindkey '^P' history-substring-search-up
 bindkey '^N' history-substring-search-down
 
 # aliases
-alias rm='rm -i'
-alias mv='mv -i'
-alias vim='nvim'
-alias watch='watch --color'
-
-alias pip='uv pip'
-alias pip3='uv pip'
-alias python='python3'
-
-alias fd='fd --color=auto'
-alias tf='terraform'
-
-
-{{- if eq .chezmoi.os "darwin" }}
-alias typora='open -a Typora'
-alias sed='gsed'
-alias date='gdate'
-{{- end }}
-{{- if eq .chezmoi.os "darwin" }}
-alias ls='ls -G --color=auto'
-{{- else }}
-alias ls='ls --color=auto'
-{{- end }}
-alias grep='grep --color=auto'
+[ -f "${XDG_CONFIG_HOME}/zsh/alias.zsh" ] && source "${XDG_CONFIG_HOME}/zsh/alias.zsh"
 
 function grt() {
     local root
@@ -233,10 +210,6 @@ function yazi() {
     fi
     rm -f -- "$tmp"
 }
-
-{{- if eq .chezmoi.os "darwin" }}
-alias cleanproxy='networksetup -setwebproxystate Wi-Fi off && networksetup -setsecurewebproxystate Wi-Fi off && networksetup -setautoproxystate Wi-Fi off'
-{{- end }}
 
 function welcome() {
     if ! command -v cowsay &>/dev/null; then return; fi
