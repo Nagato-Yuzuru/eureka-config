@@ -8,7 +8,7 @@ local plain plugins that share their marketplace and checks.
 | Mod                                                      | What it does                                                                                                                                                  |
 | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [`cockpit`](https://github.com/Nagato-Yuzuru/cc-cockpit) | Interface additions, such as a context window meter above the prompt. Lives in its own repo; Claude Code installs it from GitHub and tracks its latest commit |
-| [`zle-words`](zle-words)                                 | zsh's word widgets in the prompt box: `ctrl+w`, `alt+backspace`, `alt+b/f/d`, word boundaries from `$WORDCHARS`                                               |
+| [`zle-words`](zle-words)                                 | zsh's word widgets in the prompt box: `ctrl+w`, `alt+backspace`, `alt+b/f/d`, word boundaries from `$WORDCHARS`, CJK and Thai split by dictionary             |
 
 | Plugin                   | What it does                                                                                                        |
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------- |

@@ -70,6 +70,47 @@ test('CJK counts as word characters', async ($, on) => {
   expect((await edit($, ctrlW('修改 键位-分词'))).text).toBe('修改 键位-');
 });
 
+test('a run of Han is split into dictionary words', async ($, on) => {
+  mock.env(on, {WORDCHARS: ''});
+  expect(await edit($, ctrlW('修改分词规则'))).toEqual({
+    text: '修改分词',
+    cursor: 4,
+  });
+  expect((await edit($, alt('b', '同步到远程仓库', 7))).cursor).toBe(5);
+  expect((await edit($, alt('f', '同步到远程仓库', 0))).cursor).toBe(2);
+  expect(await edit($, alt('d', '同步到远程仓库', 3))).toEqual({
+    text: '同步到仓库',
+    cursor: 3,
+  });
+});
+
+test('a word is found with the context on both sides of the cursor', async ($, on) => {
+  mock.env(on, {WORDCHARS: ''});
+  // Mid-word, backward goes to the word's start and forward to its end.
+  expect((await edit($, alt('b', '同步到远程仓库', 4))).cursor).toBe(3);
+  expect((await edit($, alt('f', '同步到远程仓库', 4))).cursor).toBe(5);
+});
+
+test('kana and Thai are split too', async ($, on) => {
+  mock.env(on, {WORDCHARS: ''});
+  expect((await edit($, ctrlW('単語境界'))).text).toBe('単語');
+  expect((await edit($, ctrlW('สวัสดีครับ'))).text).toBe('สวัสดี');
+});
+
+test('unspaced and spaced scripts break where they meet', async ($, on) => {
+  mock.env(on, {WORDCHARS: ''});
+  expect((await edit($, ctrlW('API同步'))).text).toBe('API');
+  expect((await edit($, ctrlW('同步API'))).text).toBe('同步');
+  expect((await edit($, ctrlW('zle-words分词'))).text).toBe('zle-words');
+});
+
+test('the dictionary never splits within WORDCHARS words', async ($, on) => {
+  mock.env(on, {WORDCHARS: '-'});
+  // Unicode's word rules break `foo-bar` at the hyphen; WORDCHARS keeps it whole.
+  expect((await edit($, ctrlW('分词 foo-bar'))).text).toBe('分词 ');
+  expect((await edit($, ctrlW('分词foo-bar'))).text).toBe('分词');
+});
+
 test('astral characters are stepped over whole', async ($, on) => {
   mock.env(on, {WORDCHARS: ''});
   expect(await edit($, ctrlW('a 𝒳𝒴'))).toEqual({text: 'a ', cursor: 2});

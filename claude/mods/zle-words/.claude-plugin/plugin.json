@@ -1,5 +1,5 @@
 {
   "name": "zle-words",
   "version": "0.1.0",
-  "description": "zsh's word widgets in the prompt box (ctrl+w, alt+backspace/b/f/d), word boundaries from $WORDCHARS"
+  "description": "zsh's word widgets in the prompt box (ctrl+w, alt+backspace/b/f/d), word boundaries from $WORDCHARS, with CJK and Thai split by dictionary"
 }

@@ -6,6 +6,23 @@ const ZSH_DEFAULT_WORDCHARS = '*?_-.[]~=/&;!#$%^(){}<>';
 const ALPHANUMERIC = /^[\p{L}\p{M}\p{N}]$/u;
 
 /**
+ * Scripts written without spaces between words. zle sees a run of them as one
+ * word; a dictionary splits it instead, here and wherever such a run meets
+ * another script (`API调用` breaks before `调`).
+ */
+const UNSPACED_SCRIPT =
+  /[\p{scx=Han}\p{scx=Hiragana}\p{scx=Katakana}\p{scx=Thai}\p{scx=Lao}\p{scx=Khmer}\p{scx=Myanmar}]/u;
+
+/**
+ * How far either side of the cursor the dictionary looks, in code units. Its
+ * cost grows with the unspaced text it is given, so the window keeps a
+ * keystroke constant-time however long the draft runs without punctuation.
+ */
+const DICTIONARY_WINDOW = 256;
+
+const wordSegmenter = new Intl.Segmenter(undefined, {granularity: 'word'});
+
+/**
  * The keys zsh's emacs keymap binds to its word widgets. Doubles as the hook's
  * matcher, so ordinary typing never reaches the plugin.
  */
@@ -108,17 +125,101 @@ function skipForward(
   return index;
 }
 
+/** Moves `index` back to a code point's start if it splits a surrogate pair. */
+function codePointFloor(text: string, index: number): number {
+  const splitsPair =
+    index > 0 &&
+    index < text.length &&
+    isLowSurrogate(text.charCodeAt(index)) &&
+    isHighSurrogate(text.charCodeAt(index - 1));
+  return splitsPair ? index - 1 : index;
+}
+
+/** Whether the code point before or at `index` is in an unspaced script. */
+function touchesUnspacedScript(text: string, index: number): boolean {
+  const before = text.slice(previousCodePointIndex(text, index), index);
+  const after = text.slice(index, nextCodePointIndex(text, index));
+  return UNSPACED_SCRIPT.test(before) || UNSPACED_SCRIPT.test(after);
+}
+
+/**
+ * The dictionary's word boundaries inside `[from, to)`, as indices into
+ * `text`, ends excluded. Only those touching an unspaced script count, so
+ * WORDCHARS alone still decides between, say, `foo` and `.bar`.
+ */
+function dictionaryBoundaries(
+  text: string,
+  from: number,
+  to: number,
+): number[] {
+  const chunk = text.slice(from, to);
+  if (!UNSPACED_SCRIPT.test(chunk)) return [];
+  const boundaries: number[] = [];
+  for (const {index} of wordSegmenter.segment(chunk)) {
+    const at = from + index;
+    if (index > 0 && touchesUnspacedScript(text, at)) boundaries.push(at);
+  }
+  return boundaries;
+}
+
+/** The word chars around `index`, as zle sees them: `[start, end)`. */
+interface WordRun {
+  start: number;
+  end: number;
+}
+
+function wordRunAt(
+  text: string,
+  index: number,
+  isWordChar: IsWordChar,
+): WordRun {
+  return {
+    start: skipBackward(text, index, isWordChar, true),
+    end: skipForward(text, index, isWordChar, true),
+  };
+}
+
+/** The dictionary boundaries of `run` within the window around `index`. */
+function boundariesNear(text: string, index: number, run: WordRun): number[] {
+  const from = codePointFloor(
+    text,
+    Math.max(run.start, index - DICTIONARY_WINDOW),
+  );
+  const to = codePointFloor(text, Math.min(run.end, index + DICTIONARY_WINDOW));
+  return dictionaryBoundaries(text, from, to);
+}
+
+/** The start of the word ending at or containing `index`. */
+function wordStartBefore(
+  text: string,
+  index: number,
+  isWordChar: IsWordChar,
+): number {
+  const run = wordRunAt(text, index, isWordChar);
+  const inside = boundariesNear(text, index, run).filter((b) => b < index);
+  return inside.at(-1) ?? run.start;
+}
+
+/** The end of the word starting at or containing `index`. */
+function wordEndAfter(
+  text: string,
+  index: number,
+  isWordChar: IsWordChar,
+): number {
+  const run = wordRunAt(text, index, isWordChar);
+  return boundariesNear(text, index, run).find((b) => b > index) ?? run.end;
+}
+
 /** Where zle's backward-word lands: back over separators, then over the word. */
 function backwardWordIndex(
   text: string,
   cursor: number,
   isWordChar: IsWordChar,
 ): number {
-  return skipBackward(
+  return wordStartBefore(
     text,
     skipBackward(text, cursor, isWordChar, false),
     isWordChar,
-    true,
   );
 }
 
@@ -130,7 +231,7 @@ function forwardWordIndex(
 ): number {
   return skipForward(
     text,
-    skipForward(text, cursor, isWordChar, true),
+    wordEndAfter(text, cursor, isWordChar),
     isWordChar,
     false,
   );
@@ -142,11 +243,10 @@ function killWordEndIndex(
   cursor: number,
   isWordChar: IsWordChar,
 ): number {
-  return skipForward(
+  return wordEndAfter(
     text,
     skipForward(text, cursor, isWordChar, false),
     isWordChar,
-    true,
   );
 }
 
