@@ -1,23 +1,20 @@
 """The per-machine artifacts, as text, from a machine's `Resolved` list — and the
-`.rendered/` tree that holds them for chezmoi to include (`uv run render`).
+`.chezmoidata.json` file that feeds them into chezmoi (`uv run render`).
 
 Every artifact is one line per package in key order, in the exact syntax the
 consumer reads: Brewfile lines, dnf names and repos, mise `[tools]` entries,
 `uv tool install` specs, upstream installer and update commands, `<command> <recipe>` for
 refresh-completions and `<mise tool> <command>...` for its --changed filter.
-STAMP is the hash of the data files the tree was compiled from, packages.local.toml
-included; the `artifact` template recomputes it and refuses to serve a stale tree.
 """
 
 from __future__ import annotations
 
-import hashlib
 import json
 from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
 from typing import Any
 
-from inventory.inventory import DATA_FILES, LOCAL_PACKAGES, Inventory
+from inventory.inventory import Inventory
 from inventory.model import (
     DOCS,
     Cask,
@@ -31,8 +28,7 @@ from inventory.model import (
     Uv,
 )
 
-RENDERED_DIR = ".rendered"
-STAMP = "STAMP"
+RENDERED_FILE = ".chezmoidata.json"
 SCHEMA_DIR = ".schema"  # .schema/<data file stem>.json, what each `#:schema` line names
 
 
@@ -126,14 +122,14 @@ def mise_completions(rs: Iterable[Resolved]) -> list[str]:
 
 ARTIFACTS: dict[str, Callable[[Iterable[Resolved]], list[str]]] = {
     "brewfile": brewfile,
-    "dnf-list": dnf_list,
-    "dnf-repos": dnf_repos,
-    "mise-tools": mise_tools,
-    "uv-tools": uv_tools,
-    "upstream-installs": upstream_installs,
-    "upstream-updates": upstream_updates,
+    "dnf_list": dnf_list,
+    "dnf_repos": dnf_repos,
+    "mise_tools": mise_tools,
+    "uv_tools": uv_tools,
+    "upstream_installs": upstream_installs,
+    "upstream_updates": upstream_updates,
     "completions": completions,
-    "mise-completions": mise_completions,
+    "mise_completions": mise_completions,
 }
 
 
@@ -146,15 +142,10 @@ def render_machine(inv: Inventory, machine_id: str) -> dict[str, str]:
     return {name: render(name, rs) for name in ARTIFACTS}
 
 
-def stamp(data_dir: Path) -> str:
-    """sha256 of the data files, the local layer included where there is one, concatenated
-    in name order — the same bytes the `artifact` template hashes."""
-    h = hashlib.sha256()
-    for f in sorted((*DATA_FILES, LOCAL_PACKAGES)):
-        path = data_dir / f
-        if f in DATA_FILES or path.exists():
-            h.update(path.read_bytes())
-    return h.hexdigest()
+def render_data(inv: Inventory) -> str:
+    """JSON text for `.chezmoidata.json`: `{"rendered": {<machine>: {<artifact>: text}}}`."""
+    payload = {"rendered": {mid: render_machine(inv, mid) for mid in inv.machines}}
+    return json.dumps(payload, indent=2, sort_keys=True) + "\n"
 
 
 def _no_null(node: Any) -> Any:
@@ -184,20 +175,18 @@ def schemas() -> dict[str, str]:
     return out
 
 
-def render_tree(inv: Inventory, data_dir: Path) -> dict[str, str]:
-    """Relative path -> content for the whole `.rendered/` tree. The JSON Schemas are a
-    separate tree: the editor reads them, not chezmoi, and they come from the types."""
-    return {
-        f"{mid}/{name}": text
-        for mid in inv.machines
-        for name, text in render_machine(inv, mid).items()
-    } | {STAMP: stamp(data_dir) + "\n"}
+def write_if_changed(content: str, path: Path) -> bool:
+    """Write `content` to `path` only when it differs from disk; return whether it changed."""
+    if path.exists() and path.read_text() == content:
+        return False
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(content)
+    return True
 
 
 def write_tree(files: Mapping[str, str], out_dir: Path) -> list[str]:
-    """Bring `out_dir` to `files`: write what differs, remove what is not in `files` (a
-    machine that leaves machines.toml leaves no directory behind), touch nothing else.
-    Returns the paths it changed."""
+    """Bring `out_dir` to `files`: write what differs, remove what is not in `files`,
+    touch nothing else. Returns the paths it changed."""
     changed = stale(files, out_dir)
     for rel in changed:
         path = out_dir / rel
@@ -206,7 +195,7 @@ def write_tree(files: Mapping[str, str], out_dir: Path) -> list[str]:
             path.write_text(files[rel])
         else:
             path.unlink()
-            for parent in path.parents:  # an emptied machine dir goes too
+            for parent in path.parents:
                 if parent == out_dir or any(parent.iterdir()):
                     break
                 parent.rmdir()

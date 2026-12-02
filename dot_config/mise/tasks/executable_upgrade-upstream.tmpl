@@ -3,8 +3,8 @@
 # Each package manager upgrades what it installed (`brew upgrade`, `dnf upgrade`, `mise up`,
 # `uv tool upgrade --all`); nothing does that for an upstream install, whose installer only
 # ever runs while its executable is missing. This runs each one's `upstream.update` from
-# .chezmoidata/packages.toml, compiled per machine by `uv run render` (.rendered/) and
-# included by chezmoi; a tool not installed here is skipped.
+# .chezmoidata/packages.toml, compiled per machine by `uv run render` (.chezmoidata.json) and
+# loaded by chezmoi; a tool not installed here is skipped.
 #
 # One failing update does not stop the rest; it carries to the exit status. Completions are
 # not regenerated — `mise run refresh-completions` when a new version changes them.
@@ -17,7 +17,7 @@ while IFS= read -r cmd <&3; do
     echo "upgrade-upstream: $cmd" >&2
     sh -c "$cmd" || status=$?
 done 3<<'EOF'
-{{ includeTemplate "artifact" (merge (dict "name" "upstream-updates") .) -}}
+{{ (index .rendered .machine).upstream_updates -}}
 EOF
 
 exit "$status"

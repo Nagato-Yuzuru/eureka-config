@@ -150,10 +150,11 @@
     },
     "Override": {
       "additionalProperties": false,
-      "description": "`{ when = <tag>, <field> = <value>, \u2026 }`: a patch on the how, deep-merged over the\npackage on machines the tag matches, in list order. Any of via/brew/dnf/mise/uv;\nnever on/completions/overrides. Switching `via` drops the previous backend's block.",
+      "description": "`{ when = <tag>, <field> = <value>, \u2026 }`: replaces the backend configuration on\nmachines matching `when`, in list order. Switching `via` starts the new backend\nafresh; otherwise each provided block replaces that block.",
       "properties": {
         "brew": {
-          "anyOf": [
+          "default": null,
+          "oneOf": [
             {
               "$ref": "#/$defs/Formula"
             },
@@ -161,11 +162,11 @@
               "$ref": "#/$defs/Cask"
             }
           ],
-          "default": null,
           "title": "Brew"
         },
         "dnf": {
-          "anyOf": [
+          "default": null,
+          "oneOf": [
             {
               "$ref": "#/$defs/Rpm"
             },
@@ -176,7 +177,6 @@
               "$ref": "#/$defs/RepofileRpm"
             }
           ],
-          "default": null,
           "title": "Dnf"
         },
         "mise": {
@@ -262,7 +262,10 @@
       "additionalProperties": false,
       "properties": {
         "brew": {
-          "anyOf": [
+          "default": {
+            "name": null
+          },
+          "oneOf": [
             {
               "$ref": "#/$defs/Formula"
             },
@@ -270,9 +273,6 @@
               "$ref": "#/$defs/Cask"
             }
           ],
-          "default": {
-            "name": null
-          },
           "title": "Brew"
         },
         "completions": {
@@ -289,7 +289,10 @@
           "type": "object"
         },
         "dnf": {
-          "anyOf": [
+          "default": {
+            "name": null
+          },
+          "oneOf": [
             {
               "$ref": "#/$defs/Rpm"
             },
@@ -300,9 +303,6 @@
               "$ref": "#/$defs/RepofileRpm"
             }
           ],
-          "default": {
-            "name": null
-          },
           "title": "Dnf"
         },
         "on": {

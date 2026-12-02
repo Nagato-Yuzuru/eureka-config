@@ -1,8 +1,7 @@
-"""`uv run render [all|schema] [--root DIR]`: compile .chezmoidata/{platforms,
-machines,packages}.toml into .rendered/<machine>/<artifact> for every declared machine plus
-the JSON Schemas under .schema/ (`all`, the default), or only the schemas
-(`schema` — from the types alone, so it works while a data file is still broken). Bad data
-prints the message naming the entry and exits 2."""
+"""`uv run render [all|schema] [--root DIR]`: validate `.chezmoidata/*.toml`, compile
+per-machine artifacts into `.chezmoidata.json`, and write JSON Schemas under `.schema/`
+(`all`, the default), or only write `.schema/` (`schema`, works while data files are
+broken). Exits 2 on invalid data."""
 
 from __future__ import annotations
 
@@ -14,10 +13,11 @@ from pathlib import Path
 
 from inventory.inventory import Inventory, InventoryError
 from inventory.render import (
-    RENDERED_DIR,
+    RENDERED_FILE,
     SCHEMA_DIR,
-    render_tree,
+    render_data,
     schemas,
+    write_if_changed,
     write_tree,
 )
 
@@ -33,18 +33,20 @@ def main(argv: Sequence[str] | None = None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(message)s", stream=sys.stderr)
     data_dir = args.root / ".chezmoidata"
     # `schema` comes from the types alone, so it works while a data file is broken;
-    # `all` writes neither tree when the data does not parse.
-    trees = [(schemas(), args.root / SCHEMA_DIR, SCHEMA_DIR)]
+    # `all` writes nothing when the data does not parse.
+    rendered: str | None = None
     if args.what != "schema":
         try:
             inv = Inventory.load(data_dir)
         except InventoryError as e:
             log.error("%s", e)
             return 2
-        trees.append((render_tree(inv, data_dir), args.root / RENDERED_DIR, RENDERED_DIR))
-    for files, out_dir, shown in trees:
-        for rel in write_tree(files, out_dir):
-            log.info("%s %s/%s", "wrote" if rel in files else "removed", shown, rel)
+        rendered = render_data(inv)
+    schema_files = schemas()
+    for rel in write_tree(schema_files, args.root / SCHEMA_DIR):
+        log.info("%s %s/%s", "wrote" if rel in schema_files else "removed", SCHEMA_DIR, rel)
+    if rendered is not None and write_if_changed(rendered, args.root / RENDERED_FILE):
+        log.info("wrote %s", RENDERED_FILE)
     return 0
 
 

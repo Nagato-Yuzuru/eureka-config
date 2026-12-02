@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #MISE description="regenerate the zsh completions no package manager ships (mise tools, uv tools, casks)"
 # The recipes are the `completions` field of .chezmoidata/packages.toml, compiled
-# per machine by `uv run render` (.rendered/) and included by chezmoi.
+# per machine by `uv run render` (.chezmoidata.json) and loaded by chezmoi.
 # Runs as `refresh-completions --changed` from mise's postinstall hook
 # (~/.config/mise/config.toml), from chezmoi's run_onchange_after_refresh-completions
 # when this machine's recipe list changes, and by hand.
@@ -34,7 +34,7 @@ if [[ ${1:-} == --changed ]]; then
             only+=("${tool_cmds[@]}")
         fi
     done <<'TOOLMAP'
-{{ includeTemplate "artifact" (merge (dict "name" "mise-completions") .) -}}
+{{ (index .rendered .machine).mise_completions -}}
 TOOLMAP
     ((${#only[@]})) || exit 0
 elif (($#)); then
@@ -80,7 +80,7 @@ while read -r cmd recipe; do
         failed+=("$cmd")
     fi
 done <<'RECIPES'
-{{ includeTemplate "artifact" (merge (dict "name" "completions") .) -}}
+{{ (index .rendered .machine).completions -}}
 RECIPES
 
 if ((${#only[@]})); then

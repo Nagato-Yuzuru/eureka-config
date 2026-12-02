@@ -1,4 +1,4 @@
 {{- if eq .chezmoi.os "darwin" -}}
-# Compiled by `uv run render` from .chezmoidata/packages.toml (.rendered/, see README)
-{{ includeTemplate "artifact" (merge (dict "name" "brewfile") .) }}
+# Compiled by `uv run render` from .chezmoidata/packages.toml (.chezmoidata.json, see README)
+{{ (index .rendered .machine).brewfile }}
 {{- end -}}

@@ -1,22 +1,14 @@
-"""What .chezmoidata/{platforms,machines,packages}.toml may say — the types are the schema.
+"""Schema and domain types for `.chezmoidata/*.toml`.
 
-A package line answers three questions: where it goes (`on`), how it gets there
-(`via` plus that backend's block), and which zsh completions it generates
-(`completions`); `overrides` patches the how per machine. `via` is the
-discriminator: `system` (the machine's platform picks brew or dnf, so both
-blocks may appear) or exactly one tool backend with exactly its block. Which
-system package manager a platform has is a platform fact (`Platform.system`),
-declared once, never assumed from the OS.
-
-`upstream` is the backend for what no package manager can install here: the
-bootstrap tools (mise, uv) are the other backends, so they cannot come through
-one, and their projects ship the installer that is their recommended source.
+A package declares where it installs (`on`), how it installs (`via` plus its backend
+block), zsh `completions`, and per-target `overrides` (each replacing the backend block
+or switching `via`). `via = "system"` resolves through `Platform.system`.
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping
-from typing import Annotated, Any, Literal, get_args
+from dataclasses import dataclass
+from typing import Annotated, Any, Literal, Self, assert_never, get_args
 
 from pydantic import (
     AfterValidator,
@@ -28,7 +20,6 @@ from pydantic import (
     PlainSerializer,
     StringConstraints,
     Tag,
-    TypeAdapter,
     WithJsonSchema,
     model_validator,
 )
@@ -51,6 +42,14 @@ class Strict(BaseModel):
 # --- machines: who ------------------------------------------------------------------------------
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Target:
+    """Concrete runtime coordinates a selector or override matches against."""
+
+    os: Os
+    arch: Arch
+
+
 class Platform(Strict):
     """A kind of machine: its OS and the package manager that comes with it."""
 
@@ -59,7 +58,7 @@ class Platform(Strict):
 
 
 class Machine(Strict):
-    """One render target. Keyed `<os>-<arch>` today; a specific device is one more entry."""
+    """One render target, keyed `<os>-<arch>`."""
 
     platform: NonEmpty
     arch: Arch
@@ -72,6 +71,12 @@ class OsSel(Strict):
     def tag(self) -> str:
         return self.os
 
+    def matches(self, t: Target) -> bool:
+        return self.os == t.os
+
+    def targets(self) -> list[Target]:
+        return [Target(os=self.os, arch=a) for a in get_args(Arch)]
+
 
 class OsArchSel(Strict):
     os: Os
@@ -81,26 +86,32 @@ class OsArchSel(Strict):
     def tag(self) -> str:
         return f"{self.os}/{self.arch}"
 
+    def matches(self, t: Target) -> bool:
+        return self.os == t.os and self.arch == t.arch
 
-# `on:` tags. An open sum: a platform- or device-level selector is one more class
-# and one more arm in `matches` (inventory.py); existing data does not change.
+    def targets(self) -> list[Target]:
+        return [Target(os=self.os, arch=self.arch)]
+
+
 Selector = OsSel | OsArchSel
 
 
 def parse_selector(v: Any) -> Selector:
     """`darwin` | `darwin/amd64` (or an already-parsed selector) -> the selector."""
-    if isinstance(v, OsSel | OsArchSel):
-        return v
-    if not isinstance(v, str):
-        raise ValueError("tags are strings: darwin, linux, or os/arch")
-    os_, sep, arch = v.partition("/")
-    if os_ not in get_args(Os) or (sep and arch not in get_args(Arch)):
-        raise ValueError(f"unknown tag {v!r}")
-    return (
-        OsArchSel.model_validate({"os": os_, "arch": arch})
-        if sep
-        else OsSel.model_validate({"os": os_})
-    )
+    match v:
+        case OsSel() | OsArchSel():
+            return v
+        case str():
+            os_, sep, arch = v.partition("/")
+            if os_ not in get_args(Os) or (sep and arch not in get_args(Arch)):
+                raise ValueError(f"unknown tag {v!r}")
+            return (
+                OsArchSel.model_validate({"os": os_, "arch": arch})
+                if sep
+                else OsSel.model_validate({"os": os_})
+            )
+        case _:
+            raise ValueError("tags are strings: darwin, linux, or os/arch")
 
 
 TAGS = [*get_args(Os), *(f"{o}/{a}" for o in get_args(Os) for a in get_args(Arch))]
@@ -133,7 +144,24 @@ class Cask(Strict):
     cask: NonEmpty
 
 
-Brew = Formula | Cask  # brew's two flavours are two variants, not two optional fields
+def _brew_tag(v: Any) -> str | None:
+    match v:
+        case {"cask": _, "name": _}:
+            return None
+        case Cask() | {"cask": _}:
+            return "cask"
+        case _:
+            return "formula"
+
+
+Brew = Annotated[
+    Annotated[Formula, Tag("formula")] | Annotated[Cask, Tag("cask")],
+    Discriminator(
+        _brew_tag,
+        custom_error_type="brew_variant",
+        custom_error_message="a formula ({ name }) or a cask ({ cask }), not both",
+    ),
+]
 
 
 class Rpm(Strict):
@@ -156,7 +184,30 @@ class RepofileRpm(Strict):
     repofile: NonEmpty
 
 
-Dnf = Rpm | CoprRpm | RepofileRpm  # where dnf gets it: exactly one source
+def _dnf_tag(v: Any) -> str | None:
+    match v:
+        case {"copr": _, "repofile": _}:
+            return None
+        case CoprRpm() | {"copr": _}:
+            return "copr"
+        case RepofileRpm() | {"repofile": _}:
+            return "repofile"
+        case _:
+            return "rpm"
+
+
+Dnf = Annotated[
+    Annotated[Rpm, Tag("rpm")]
+    | Annotated[CoprRpm, Tag("copr")]
+    | Annotated[RepofileRpm, Tag("repofile")],
+    Discriminator(
+        _dnf_tag,
+        custom_error_type="dnf_variant",
+        custom_error_message=(
+            "the standard repos ({ name }), a COPR ({ copr }) or a .repo file ({ repofile }), one"
+        ),
+    ),
+]
 
 
 class Mise(Strict):
@@ -241,10 +292,18 @@ class Upstream(Strict):
 Spec = Brew | Dnf | Mise | Uv | Upstream
 
 
+_VIA_BLOCKS: dict[Via, frozenset[str]] = {
+    "system": frozenset({"brew", "dnf"}),
+    "mise": frozenset({"mise"}),
+    "uv": frozenset({"uv"}),
+    "upstream": frozenset({"upstream"}),
+}
+
+
 class Override(Strict):
-    """`{ when = <tag>, <field> = <value>, … }`: a patch on the how, deep-merged over the
-    package on machines the tag matches, in list order. Any of via/brew/dnf/mise/uv;
-    never on/completions/overrides. Switching `via` drops the previous backend's block."""
+    """`{ when = <tag>, <field> = <value>, … }`: replaces the backend configuration on
+    machines matching `when`, in list order. Switching `via` starts the new backend
+    afresh; otherwise each provided block replaces that block."""
 
     when: SelectorField
     via: Via | None = None
@@ -254,10 +313,53 @@ class Override(Strict):
     uv: Uv | None = None
     upstream: Upstream | None = None
 
-    @property
-    def patch(self) -> dict[str, Any]:
-        """What the entry sets, as written — the raw form `patched` merges over a package."""
-        return self.model_dump(exclude_unset=True, exclude={"when"})
+    def matches(self, t: Target) -> bool:
+        return self.when.matches(t)
+
+    def targets(self) -> list[Target]:
+        return self.when.targets()
+
+
+def _apply_override(pkg: Package, ov: Override) -> Package:
+    target_via: Via = ov.via or pkg.via
+    if bad := sorted((ov.model_fields_set & set(BACKENDS)) - _VIA_BLOCKS[target_via]):
+        raise ValueError(
+            f"overrides[{ov.when.tag}].{bad[0]}: no {bad[0]} block on a `via: {target_via}` package"
+        )
+    if ov.via is not None and ov.via != pkg.via:
+        common: dict[str, Any] = {"on": pkg.on}
+        if pkg.completions:
+            common["completions"] = pkg.completions
+        match target_via:
+            case "system":
+                return SystemPackage(**common, brew=ov.brew or Formula(), dnf=ov.dnf or Rpm())
+            case "mise":
+                return MisePackage(**common, via="mise", mise=ov.mise or Mise())
+            case "uv":
+                return UvPackage(**common, via="uv", uv=ov.uv or Uv())
+            case "upstream":
+                if ov.upstream is None:
+                    raise ValueError(f"overrides[{ov.when.tag}].upstream: Field required")
+                return UpstreamPackage(**common, via="upstream", upstream=ov.upstream)
+            case _:
+                assert_never(target_via)
+
+    match pkg:
+        case SystemPackage():
+            return pkg.model_copy(
+                update={
+                    "brew": ov.brew if ov.brew is not None else pkg.brew,
+                    "dnf": ov.dnf if ov.dnf is not None else pkg.dnf,
+                }
+            )
+        case MisePackage():
+            return pkg.model_copy(update={"mise": ov.mise or pkg.mise})
+        case UvPackage():
+            return pkg.model_copy(update={"uv": ov.uv or pkg.uv})
+        case UpstreamPackage():
+            return pkg.model_copy(update={"upstream": ov.upstream or pkg.upstream})
+        case _:
+            assert_never(pkg)
 
 
 class _Package(Strict):
@@ -266,35 +368,85 @@ class _Package(Strict):
     completions: Annotated[dict[NonEmpty, NonEmpty], Field(min_length=1)] = {}
     overrides: list[Override] = []
 
+    @model_validator(mode="after")
+    def _validate_package(self) -> Self:
+        if isinstance(self, SystemPackage | MisePackage | UvPackage | UpstreamPackage):
+            for i, ov in enumerate(self.overrides):
+                for target in ov.targets():
+                    eff: Package = self
+                    for prev in self.overrides[: i + 1]:
+                        if prev.matches(target):
+                            eff = _apply_override(eff, prev)
+        return self
+
+    def matches(self, t: Target) -> bool:
+        return any(s.matches(t) for s in self.on)
+
+    def for_target(self, t: Target) -> Package:
+        assert isinstance(self, SystemPackage | MisePackage | UvPackage | UpstreamPackage)
+        eff: Package = self
+        for ov in self.overrides:
+            if ov.matches(t):
+                eff = _apply_override(eff, ov)
+        return eff
+
 
 class SystemPackage(_Package):
     via: Literal["system"] = "system"
     brew: Brew = Formula()
     dnf: Dnf = Rpm()
 
+    def resolve(self, key: str, system: SystemBackend) -> Resolved:
+        if system == "brew":
+            spec: Spec = self.brew
+            name = self.brew.cask if isinstance(self.brew, Cask) else self.brew.name
+        else:
+            spec = self.dnf
+            name = self.dnf.name
+        return Resolved(key=key, name=name or key, spec=spec, completions=self.completions)
+
 
 class MisePackage(_Package):
     via: Literal["mise"]
     mise: Mise = Mise()
+
+    def resolve(self, key: str, system: SystemBackend) -> Resolved:
+        return Resolved(
+            key=key, name=self.mise.name or key, spec=self.mise, completions=self.completions
+        )
 
 
 class UvPackage(_Package):
     via: Literal["uv"]
     uv: Uv = Uv()
 
+    def resolve(self, key: str, system: SystemBackend) -> Resolved:
+        return Resolved(
+            key=key, name=self.uv.name or key, spec=self.uv, completions=self.completions
+        )
+
 
 class UpstreamPackage(_Package):
     via: Literal["upstream"]
     upstream: Upstream  # required: the command is the whole of the how
 
+    def resolve(self, key: str, system: SystemBackend) -> Resolved:
+        return Resolved(
+            key=key, name=key, spec=self.upstream.pinned(), completions=self.completions
+        )
 
-def _via(v: Any) -> Any:
+
+def _via(v: Any) -> str | None:
     """The discriminator: `via` of a raw line (absent means system) or of a package."""
-    if isinstance(v, Mapping):
-        return v.get("via", "system")
-    if isinstance(v, _Package):
-        return v.via
-    return "system"  # anything else then fails SystemPackage's validation as "not a map"
+    match v:
+        case SystemPackage() | MisePackage() | UvPackage() | UpstreamPackage():
+            return v.via
+        case {"via": str() as via}:
+            return via if via in VIAS else None
+        case {"via": _}:
+            return None
+        case _:
+            return "system"  # anything else then fails SystemPackage's validation as "not a map"
 
 
 Package = Annotated[
@@ -302,9 +454,12 @@ Package = Annotated[
     | Annotated[MisePackage, Tag("mise")]
     | Annotated[UvPackage, Tag("uv")]
     | Annotated[UpstreamPackage, Tag("upstream")],
-    Discriminator(_via),
+    Discriminator(
+        _via,
+        custom_error_type="via_invalid",
+        custom_error_message=f"via must be {'|'.join(VIAS)}",
+    ),
 ]
-PACKAGE = TypeAdapter(Package)
 
 
 # --- the documents: one model per .chezmoidata file, for the JSON Schemas ---------------------
@@ -413,3 +568,22 @@ class Resolved(Strict):
     name: NonEmpty  # name on that backend (the cask's, for a cask)
     spec: Spec
     completions: dict[NonEmpty, NonEmpty]
+
+    @property
+    def install_identity(self) -> tuple[str, str]:
+        """What this package occupies on its machine, as (kind, identity)."""
+        match self.spec:
+            case Formula():
+                return "brew formula", self.name
+            case Cask():
+                return "brew cask", self.name
+            case Rpm() | CoprRpm() | RepofileRpm():
+                return "dnf package", self.name
+            case Mise():
+                return "mise tool", self.name
+            case Uv():
+                return "uv tool", self.name
+            case Upstream(creates=creates):
+                return "upstream executable", creates
+            case _:
+                assert_never(self.spec)
