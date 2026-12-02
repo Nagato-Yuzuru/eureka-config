@@ -1,10 +1,11 @@
 #:schema ../.schema/proxy.json
 # Local sing-box HTTP proxy SSOT.
-# Shared by dot_config/sing-box/10-base.json.tmpl and dot_zshrc.tmpl.
+# Shared by dot_config/sing-box/, dot_config/zsh/alias.zsh.tmpl, and dot_jetbrains/acp.json.tmpl.
 # Upstream outbounds and domain routing rules live outside chezmoi in
-# ~/.config/sing-box/90-local.json (0600).
+# ~/.config/sing-box/90-local.json.tpl (macOS, via op inject) or 90-local.json (Linux, 0600).
 [proxy]
 listen = "127.0.0.1"
+orbHost = "host.orb.internal"
 port = 7890
 noProxy = [
   "localhost",
@@ -12,6 +13,7 @@ noProxy = [
   "::1",
   ".local",
   ".orb.local",
+  ".orb.internal",
   ".ts.net",
   "10.0.0.0/8",
   "172.16.0.0/12",

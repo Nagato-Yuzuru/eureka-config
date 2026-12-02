@@ -12,11 +12,21 @@ README.md
 {{ if ne .chezmoi.os "darwin" -}}
 .Brewfile
 .config/ghostty
-.config/sing-box
+.config/sing-box/90-local.json.tpl.example
 .config/wezterm
 .config/1Password
 .jetbrains/acp.json
 Library/LaunchAgents/local.sing-box.plist
+{{ end -}}
+
+# Local sing-box runs on macOS (launchd) and native Linux (systemd); OrbStack VMs use
+# the macOS host's sing-box via host.orb.internal.
+{{ if eq .machineEnv "orbstack" -}}
+.config/sing-box
+{{ end -}}
+{{ if or (ne .chezmoi.os "linux") (eq .machineEnv "orbstack") -}}
+.config/sing-box/90-local.json.example
+.config/systemd/user/sing-box.service
 {{ end -}}
 
 # Repo-only: pytest suite for modify_/run_ scripts, never deployed

@@ -144,12 +144,16 @@ def _os(machine: str) -> str:
     return SYN.platforms[SYN.machines[machine].platform].os
 
 
-def chezmoi_execute(tmpl: Path, source: Path, os_: str, arch: str) -> subprocess.CompletedProcess:
-    """`chezmoi execute-template` as the given os/arch. An empty config (not the user's): its
+def chezmoi_execute(
+    tmpl: Path, source: Path, os_: str, arch: str, env: str = "native"
+) -> subprocess.CompletedProcess:
+    """`chezmoi execute-template` as the given os/arch/env. An empty config (not the user's): its
     read-source-state hook would run `make` against a source dir that has no Makefile."""
+    machine = f"{os_}-{arch}" if env == "native" else f"{os_}-{arch}-{env}"
     override: dict[str, Any] = {
         "chezmoi": {"os": os_, "arch": arch},
-        "machine": f"{os_}-{arch}",
+        "machine": machine,
+        "machineEnv": env,
     }
     return subprocess.run(
         [
@@ -166,7 +170,7 @@ def chezmoi_execute(tmpl: Path, source: Path, os_: str, arch: str) -> subprocess
 
 def chezmoi_render(tmpl: Path, machine: str, source: Path) -> str:
     m = SYN.machines[machine]
-    proc = chezmoi_execute(tmpl, source, _os(machine), m.arch)
+    proc = chezmoi_execute(tmpl, source, _os(machine), m.arch, env=m.env)
     assert proc.returncode == 0, proc.stderr
     return proc.stdout
 
@@ -581,6 +585,45 @@ RENDER_CASES = [
             ]
         },
     ),
+    RenderCase(
+        "env-field-accepts-string-or-list-and-combines-with-os-arch",
+        {
+            "all-linux": {"on": ["linux"]},
+            "native-str": {"on": ["darwin", "linux"], "env": "native"},
+            "orb-list": {"on": ["linux"], "env": ["orbstack"]},
+            "both-list": {"on": ["linux"], "env": ["native", "orbstack"]},
+            "orb-arm64": {"on": ["linux/arm64"], "env": "orbstack"},
+        },
+        {
+            ("brewfile", "darwin-arm64"): ['brew "native-str"'],
+            ("dnf_list", "linux-arm64"): ["all-linux", "both-list", "native-str"],
+            ("dnf_list", "linux-amd64"): ["all-linux", "both-list", "native-str"],
+            ("dnf_list", "linux-arm64-orbstack"): [
+                "all-linux",
+                "both-list",
+                "orb-arm64",
+                "orb-list",
+            ],
+            ("dnf_list", "linux-amd64-orbstack"): ["all-linux", "both-list", "orb-list"],
+        },
+    ),
+    RenderCase(
+        "override-env-filters-independently-of-when",
+        {
+            "tool": {
+                "on": ["linux"],
+                "via": "mise",
+                "overrides": [
+                    {"when": "linux/arm64", "env": "orbstack", "mise": {"version": "orb-arm64"}}
+                ],
+            }
+        },
+        {
+            ("mise_tools", "linux-arm64"): ['"tool" = "latest"'],
+            ("mise_tools", "linux-arm64-orbstack"): ['"tool" = "orb-arm64"'],
+            ("mise_tools", "linux-amd64-orbstack"): ['"tool" = "latest"'],
+        },
+    ),
 ]
 
 
@@ -620,10 +663,65 @@ REJECTS = [
     Reject("package-not-a-map", {"foo": "brew"}, "packages.foo"),
     Reject("on-tag-not-a-string", {"foo": {"on": [1]}}, "tags are strings"),
     Reject(
+        "env-unknown-string",
+        {"foo": {"on": ["linux"], "env": "docker"}},
+        "unknown env 'docker'",
+        load=True,
+    ),
+    Reject(
+        "env-empty-list",
+        {"foo": {"on": ["linux"], "env": []}},
+        "env list cannot be empty",
+        load=True,
+    ),
+    Reject(
+        "env-unknown-list-item",
+        {"foo": {"on": ["linux"], "env": ["native", "docker"]}},
+        "unknown env 'docker'",
+        load=True,
+    ),
+    Reject(
+        "env-orbstack-never-matches-darwin",
+        {"foo": {"on": ["darwin"], "env": "orbstack"}},
+        "env ['orbstack'] never matches ['darwin']",
+        load=True,
+    ),
+    Reject(
+        "env-orbstack-with-darwin-and-linux-flags-dead-darwin",
+        {"foo": {"on": ["darwin", "linux"], "env": "orbstack"}},
+        "env ['orbstack'] never matches ['darwin']",
+        load=True,
+    ),
+    Reject(
+        "override-env-orbstack-never-matches-darwin",
+        {
+            "foo": {
+                "on": ["darwin", "linux"],
+                "overrides": [{"when": "darwin", "env": "orbstack", "via": "mise"}],
+            }
+        },
+        "env ['orbstack'] never matches 'darwin'",
+        load=True,
+    ),
+    Reject(
         "machine-arch-invalid",
         {},
         "machines.x.arch",
         machines={"x": {"platform": "brewhost", "arch": "x86"}},
+        load=True,
+    ),
+    Reject(
+        "machine-env-invalid",
+        {},
+        "machines.x.env",
+        machines={"x": {"platform": "dnfhost", "arch": "arm64", "env": "docker"}},
+        load=True,
+    ),
+    Reject(
+        "machine-env-orbstack-on-darwin",
+        {},
+        "machines.x: env 'orbstack' is not valid on 'darwin'",
+        machines={"x": {"platform": "brewhost", "arch": "arm64", "env": "orbstack"}},
         load=True,
     ),
     Reject("resolved-on-an-undeclared-machine", {}, "machines.nope: not declared", resolve="nope"),

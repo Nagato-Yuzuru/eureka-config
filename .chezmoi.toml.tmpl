@@ -1,11 +1,23 @@
+{{- $env := "native" -}}
+{{- if and (eq .chezmoi.os "linux") (stat "/opt/orbstack-guest") -}}
+  {{- $env = "orbstack" -}}
+{{- end -}}
+{{- $machine := printf "%s-%s" .chezmoi.os .chezmoi.arch -}}
+{{- if ne $env "native" -}}
+  {{- $machine = printf "%s-%s" $machine $env -}}
+{{- end -}}
 [merge]
 command = "nvim"
 args = ["-d", "{{ "{{ .Destination }}" }}", "{{ "{{ .Source }}" }}", "{{ "{{ .Target }}" }}"]
 [diff]
 pager = "delta --dark --line-numbers --side-by-side"
 
+# Machine identity resolved once at `chezmoi init`: runtime environment ("orbstack" inside
+# an OrbStack Linux VM via /opt/orbstack-guest, "native" everywhere else) and the matching
+# key in .chezmoidata/machines.toml.
 [data]
-machine = {{ printf "%s-%s" .chezmoi.os .chezmoi.arch | toJson }}
+machine = {{ $machine | toJson }}
+machineEnv = {{ $env | toJson }}
 
 # Compile the inventory before chezmoi reads it, so an edit to .chezmoidata/ takes effect
 # on the next chezmoi command. A failure here aborts chezmoi, which is intended: better

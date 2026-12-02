@@ -35,3 +35,15 @@ sys-linux-amd64 = { on = ["linux/amd64"], dnf = { repofile = "https://example.in
 tool-linux-amd64 = { on = ["linux/amd64"], via = "mise", mise = { version = "4" }, completions = { cmd-linux-amd64 = "cmd-linux-amd64 completion zsh" } }
 py-linux-amd64 = { on = ["linux/amd64"], via = "uv" }
 boot-linux-amd64 = { on = ["linux/amd64"], via = "upstream", upstream = { command = "curl -fsSL https://example.invalid/linux-amd64.sh | sh", creates = "$HOME/.local/bin/linux-amd64", update = "linux-amd64 self-update" } }
+
+# --- linux + native only ------------------------------------------------------------------
+sys-linux-native = { on = ["linux"], env = "native", dnf = { copr = "synth/native" } }
+tool-linux-native = { on = ["linux"], env = ["native"], via = "mise", mise = { version = "5" }, completions = { cmd-linux-native = "cmd-linux-native completion zsh" } }
+py-linux-native = { on = ["linux"], env = "native", via = "uv" }
+boot-linux-native = { on = ["linux"], env = "native", via = "upstream", upstream = { command = "curl -fsSL https://example.invalid/linux-native.sh | sh", creates = "$HOME/.local/bin/linux-native", update = "linux-native self-update" } }
+
+# --- linux + orbstack only ----------------------------------------------------------------
+sys-linux-orbstack = { on = ["linux"], env = "orbstack", dnf = { copr = "synth/orbstack" } }
+tool-linux-orbstack = { on = ["linux"], env = ["orbstack"], via = "mise", mise = { version = "6" }, completions = { cmd-linux-orbstack = "cmd-linux-orbstack completion zsh" } }
+py-linux-orbstack = { on = ["linux"], env = "orbstack", via = "uv" }
+boot-linux-orbstack = { on = ["linux"], env = "orbstack", via = "upstream", upstream = { command = "curl -fsSL https://example.invalid/linux-orbstack.sh | sh", creates = "$HOME/.local/bin/linux-orbstack", update = "linux-orbstack self-update" } }

@@ -2,7 +2,7 @@
   "$defs": {
     "Machine": {
       "additionalProperties": false,
-      "description": "One render target, keyed `<os>-<arch>`.",
+      "description": "One render target. Keyed `<os>-<arch>` for native, `<os>-<arch>-<env>` otherwise.",
       "properties": {
         "arch": {
           "enum": [
@@ -10,6 +10,15 @@
             "amd64"
           ],
           "title": "Arch",
+          "type": "string"
+        },
+        "env": {
+          "default": "native",
+          "enum": [
+            "native",
+            "orbstack"
+          ],
+          "title": "Env",
           "type": "string"
         },
         "platform": {

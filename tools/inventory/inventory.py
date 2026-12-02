@@ -15,6 +15,7 @@ from pydantic import ValidationError
 
 from inventory.model import (
     DOCS,
+    OS_ENVS,
     Machine,
     MachinesDoc,
     Package,
@@ -115,11 +116,14 @@ class Inventory:
         for mid, m in machines.items():
             if m.platform not in platforms:
                 raise InventoryError(f"machines.{mid}: unknown platform {m.platform!r}")
+            plat_os = platforms[m.platform].os
+            if m.env not in OS_ENVS[plat_os]:
+                raise InventoryError(f"machines.{mid}: env {m.env!r} is not valid on {plat_os!r}")
 
         by_machine: dict[str, list[Resolved]] = {}
         for mid, m in machines.items():
             plat = platforms[m.platform]
-            target = Target(os=plat.os, arch=m.arch)
+            target = Target(os=plat.os, arch=m.arch, env=m.env)
             items = [
                 pkg.for_target(target).resolve(key, plat.system)
                 for key in sorted(packages)
