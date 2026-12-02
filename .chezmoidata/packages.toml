@@ -1,85 +1,25 @@
 #:schema ../.schema/packages.json
-# Everything installed on a machine, one table per package, whatever the backend.
-# The types in tools/inventory/model.py are the schema (the #:schema line above is
-# their JSON Schema, for the editor); `uv run render` compiles
-# this (with platforms.toml and machines.toml) into .rendered/<machine>/, which
-# chezmoi includes — ~/.Brewfile, mise's [tools], the install script's dnf and uv
-# halves, the completion recipes. Bad data fails the render naming the entry.
+# Declared packages across all backends. Schema and field constraints live in
+# tools/inventory/model.py (.schema/packages.json); `uv run render` compiles this
+# (with platforms.toml and machines.toml) into `.chezmoidata.json`.
 #
-#   key       package id; also its name on every backend unless a block renames it
-#   on        list of machine tags it installs on: darwin, linux, or os/arch
-#             (darwin/amd64, ...).
-#   via       system (default: the platform's package manager, platforms.toml —
-#             brew on macos, dnf on fedora) | mise | uv | upstream. The
-#             discriminator: it decides which blocks may follow. Rule: one global
-#             version -> system; multi-version -> mise; a Python CLI -> uv
-#             (`uv tool install`); a bootstrap tool no package manager here can
-#             supply -> upstream. mise and uv are themselves backends, so the
-#             install script settles them in between: upstream commands run after
-#             brew/dnf (where their own dependencies come from on a Linux box) and
-#             before `uv tool install`. A package manager that fails on one package
-#             does not abort the rest; it carries to the script's exit status.
-#   brew      { name | cask }        system only; read on macos. A cask is a cask,
-#                                    not a formula with a flag.
-#   dnf       { name } + one source  system only; read on fedora. The source is
-#             { copr | repofile }    the standard repos (nothing), a COPR repo
-#                                    (owner/project) or a third-party .repo URL,
-#                                    enabled/added first.
-#   mise      { name | version | components | minimum_release_age }   via: mise
-#                                    only. name incl. the backend prefix
-#                                    ("npm:pnpm"); version in mise's syntax
-#                                    (default latest); components the extra ones
-#                                    installed with the tool; minimum_release_age
-#                                    this tool's cutoff in place of the global one
-#                                    (mise's syntax, "1d"), forwarded to pnpm for
-#                                    npm: tools.
-#   uv        { name | version }     via: uv only. name on PyPI; version spelled
-#                                    `name@version`.
-#   upstream  { version | command | creates | update }   via: upstream only.
-#                                    command: the project's own installer, run as
-#                                    written, only while `creates` (the
-#                                    executable it leaves, sh syntax) is
-#                                    missing — it installs, never upgrades.
-#                                    update: the sh command that upgrades it,
-#                                    run by `mise run upgrade-upstream`; omit it
-#                                    only for a tool that updates itself unasked.
-#                                    version: a pin, filled in wherever command
-#                                    and creates write `{version}` (each
-#                                    installer takes it its own way); creates
-#                                    must name it, so moving the pin installs,
-#                                    and a pinned tool has no update.
-#                                    Removing the copy an old backend left is
-#                                    done by hand.
-#   completions map of command -> sh command whose stdout is that command's zsh
-#             completion. Compiled into ~/.config/mise/tasks/refresh-completions
-#             (run by mise's postinstall hook, and by chezmoi whenever this
-#             machine's recipe list changes); the files it writes sit LAST on
-#             fpath, so a completion the package manager ships (brew formula,
-#             Fedora rpm, zsh itself) always wins and a recipe only ever fills a
-#             gap. Declare it on every mise or uv tool that has a generator
-#             (nothing else ships those), and on a system tool only where some
-#             backend was seen to ship none — say which, in a comment.
-#             `mise run audit-completions` shows who provides what.
-#             `clap_stub <cmd> '<gen>'` wraps a clap dynamic completer
-#             (`COMPLETE=zsh <cmd>`) so it works as an fpath file.
-#   overrides list of { when = <tag>, <field> = <value>, ... }; every entry whose
-#             tag matches this machine is deep-merged over the line, in order
-#             (maps merge, lists and scalars replace; switching `via` starts the
-#             how afresh). This is the only per-machine mechanism, and it reaches
-#             `via` and the blocks only — not `on`, not `completions` (fpath order
-#             arbitrates per-backend differences).
+# Backend rule: one global version -> system (default: brew on macos, dnf on fedora);
+# multi-version -> mise; Python CLI -> uv (`uv tool install`); bootstrap/self-updating
+# tools no package manager supplies -> upstream (runs after system, before uv).
 #
-# packages.local.toml, beside this file and gitignored, holds what only this machine
-# installs: the same tables, a key it declares replacing this file's entry of that key whole
-# (nothing carries over), any other key added. chezmoi's own `.packages` data merges the two
-# the other way round; nothing reads it — every consumer goes through `uv run render`.
+#   on            os or os/arch tags.
+#   overrides     matching entries apply in order; switching `via` starts the new
+#                 backend afresh, otherwise each provided block replaces that block.
+#   completions   command -> sh command printing zsh completion. Generated files sit
+#                 LAST on fpath so package-manager completions always win; declare on
+#                 mise/uv tools and on system tools where a backend ships none.
+#                 `clap_stub <cmd> '<gen>'` wraps clap's dynamic `COMPLETE=zsh` output.
 #
-# One [packages.<key>] table per package, one field per line; `completions` is
-# inline when short, its own [packages.<key>.completions] table when not. The
-# `# -- … --` lines only group; order is by hand.
+# packages.local.toml (gitignored, beside this file) layers machine-local entries:
+# matching keys replace this file's entry whole; new keys are added.
 #
-# Not on linux on purpose (lab VM is a curated subset): git-cliff, ast-grep,
-# duckdb. Not here at all: antidote, a git-repo external (.chezmoiexternal.toml.tmpl).
+# Darwin-only on purpose: git-cliff, ast-grep, duckdb.
+# Managed outside this file: antidote (.chezmoiexternal.toml.tmpl).
 
 # -- shell & core -----------------------------------------------------------
 [packages.git]
@@ -276,7 +216,6 @@ on = ["darwin"]
 on = ["darwin"]
 brew = { cask = "ghostty" }
 
-# wezterm = { on = ["darwin"], brew = { cask = "wezterm@nightly" } }
 [packages.raycast]
 on = ["darwin"]
 brew = { cask = "raycast" }
@@ -308,7 +247,6 @@ on = ["darwin"]
 brew = { cask = "tailscale-app" }
 completions = { tailscale = "tailscale completion zsh" }
 
-
 [packages.sing-box]
 on = ["darwin"]
 via = "mise"
@@ -316,7 +254,7 @@ mise.version = "1.14.5"
 
 # -- dev toolchains (mise) ----------------------------------------------------
 # No completions on go, node, cmake, typescript: zsh-users/zsh-completions ships
-# _golang _node _cmake _tsc. None on usage, gopls, oxlint, oxfmt, actionlint, the
+# _golang _node _cmake _tsc. None on usage, gopls, oxlint, oxfmt, or the
 # language servers: nothing to generate.
 [packages.go]
 on = ["darwin", "linux"]
@@ -369,7 +307,7 @@ on = ["darwin", "linux"]
 via = "mise"
 mise = { name = "go:golang.org/x/tools/gopls" }
 
-# -- dev tools, workstation only (mise) ---------------------------------------
+# -- dev tools ----------------------------------------------------------------
 # terraform/opentofu: bash-protocol completion only (`complete -C`), wired in .zshrc.
 [packages.opentofu]
 on = ["darwin"]
@@ -425,7 +363,6 @@ via = "mise"
 on = ["darwin", "linux"]
 via = "mise"
 mise = { name = "cargo:selene" }
-
 
 [packages.luarocks]
 on = ["darwin", "linux"]
@@ -485,6 +422,14 @@ mise = { name = "npm:ctx7" }
 on = ["darwin", "linux"]
 via = "mise"
 mise = { name = "npm:skills" }
+
+[packages.pi]
+on = ["darwin", "linux"]
+via = "mise"
+
+[packages.agy]
+on = ["darwin", "linux"]
+via = "mise"
 
 # -- Python CLIs (uv) ---------------------------------------------------------
 # `uv tool install`, one isolated venv each, entry points in ~/.local/bin.

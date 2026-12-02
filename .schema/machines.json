@@ -2,7 +2,7 @@
   "$defs": {
     "Machine": {
       "additionalProperties": false,
-      "description": "One render target. Keyed `<os>-<arch>` today; a specific device is one more entry.",
+      "description": "One render target, keyed `<os>-<arch>`.",
       "properties": {
         "arch": {
           "enum": [

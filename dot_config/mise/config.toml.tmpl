@@ -1,7 +1,7 @@
 #:schema https://mise.jdx.dev/schema/mise.json
 # [tools] is compiled by `uv run render` from .chezmoidata/packages.toml (via: mise entries)
 [tools]
-{{ includeTemplate "artifact" (merge (dict "name" "mise-tools") .) }}
+{{ (index .rendered .machine).mise_tools }}
 [settings]
 experimental = true
 python.uv_venv_auto = "source" # use uv

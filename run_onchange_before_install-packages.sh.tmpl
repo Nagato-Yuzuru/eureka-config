@@ -1,6 +1,6 @@
 #!/bin/bash
 # System packages and uv tools for this machine, compiled from
-# .chezmoidata/packages.toml (.rendered/, `uv run render`). chezmoi re-runs this
+# .chezmoidata/packages.toml (.chezmoidata.json, `uv run render`). chezmoi re-runs this
 # whenever the rendered content changes, i.e. whenever this machine's set changes.
 set -euo pipefail
 
@@ -22,7 +22,7 @@ fi
 # --no-upgrade: this script only supplies what is missing, on Linux too; outdated
 # formulae wait for `brew upgrade` instead of riding along with an unrelated package change.
 brew bundle install --no-upgrade --file=- <<'EOF' || status=$?
-{{ includeTemplate "artifact" (merge (dict "name" "brewfile") .) -}}
+{{ (index .rendered .machine).brewfile -}}
 EOF
 {{- end }}
 
@@ -42,11 +42,11 @@ while read -r kind arg; do
     repofile) sudo dnf -y config-manager addrepo --overwrite --from-repofile="$arg" ;;
     esac
 done <<'EOF'
-{{ includeTemplate "artifact" (merge (dict "name" "dnf-repos") .) -}}
+{{ (index .rendered .machine).dnf_repos -}}
 EOF
 
 xargs -r sudo dnf -y install <<'EOF'
-{{ includeTemplate "artifact" (merge (dict "name" "dnf-list") .) -}}
+{{ (index .rendered .machine).dnf_list -}}
 EOF
 {{- end }}
 
@@ -59,7 +59,7 @@ while IFS= read -r cmd; do
     [ -n "$cmd" ] || continue
     sh -c "$cmd"
 done <<'EOF'
-{{ includeTemplate "artifact" (merge (dict "name" "upstream-installs") .) -}}
+{{ (index .rendered .machine).upstream_installs -}}
 EOF
 
 # Python CLIs, one venv each under `uv tool dir`, entry points in ~/.local/bin. uv is
@@ -70,7 +70,7 @@ while read -r spec; do
     [ -n "$spec" ] || continue
     uv tool install "$spec"
 done <<'EOF'
-{{ includeTemplate "artifact" (merge (dict "name" "uv-tools") .) -}}
+{{ (index .rendered .machine).uv_tools -}}
 EOF
 
 exit "$status"

@@ -1,8 +1,8 @@
 # Chosen so that every artifact a machine's package manager can hold is non-empty on every
 # machine and differs between any two machines (test_fixture_* in test_inventory.py holds
 # it to that): the shared packages give each artifact more than one line, the per-machine
-# ones make it unique to its machine. brewfile is empty on the dnf machines, and dnf-list
-# and dnf-repos on the brew machines, by construction: a platform reads only its own
+# ones make it unique to its machine. brewfile is empty on the dnf machines, and dnf_list
+# and dnf_repos on the brew machines, by construction: a platform reads only its own
 # system block. No command named here exists on a real PATH.
 
 [packages]

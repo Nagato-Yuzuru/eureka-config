@@ -27,8 +27,8 @@ FRAGMENT_DIR = REPO_ROOT / "claude-managed.d"
 def chezmoi_source() -> Path:
     """A copy of the source dir to render from. chezmoi stats every entry under --source, and
     test_path_gate's sandbox lives in the repo, so a render over REPO_ROOT trips on links a
-    concurrent test is creating or deleting. Dot entries other than .chezmoi* and .rendered/
-    are never deployed and stay behind."""
+    concurrent test is creating or deleting. Dot entries other than .chezmoi* are never
+    deployed and stay behind."""
     dst = Path(tempfile.mkdtemp(prefix="chezmoi-source-")) / "source"
     atexit.register(shutil.rmtree, dst.parent, ignore_errors=True)
 
@@ -38,7 +38,7 @@ def chezmoi_source() -> Path:
             n
             for n in names
             if n == "node_modules"
-            or (at_root and n.startswith(".") and not n.startswith(".chezmoi") and n != ".rendered")
+            or (at_root and n.startswith(".") and not n.startswith(".chezmoi"))
         }
 
     shutil.copytree(REPO_ROOT, dst, symlinks=True, ignore=skip)
