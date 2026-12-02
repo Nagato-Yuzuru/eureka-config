@@ -5,9 +5,7 @@
 name = "chezmoi-dev"
 version = "0.0.0"
 requires-python = ">=3.12"
-dependencies = [
-    "pydantic>=2.13.4",
-]
+dependencies = ["pydantic>=2.13.4"]
 
 [project.scripts]
 render = "inventory.cli:main"
@@ -21,14 +19,14 @@ packages = ["tools/inventory"]
 
 [dependency-groups]
 dev = [
-    "pytest>=8",
-    "ty",
-    "ruff",
-    "yamllint>=1.38.0",
-    "jsonschema>=4.26.0",
-    "pyyaml>=6.0.3",
-    "pytest-xdist>=3.8.0",
-    "zizmor>=1.31.0",
+  "pytest>=8",
+  "ty",
+  "ruff",
+  "yamllint>=1.38.0",
+  "jsonschema>=4.26.0",
+  "pyyaml>=6.0.3",
+  "pytest-xdist>=3.8.0",
+  "zizmor>=1.31.0",
 ]
 
 # A floor, not a pin: uv is kept at the latest by its own installer.
@@ -38,7 +36,7 @@ required-version = ">=0.13"
 # this file, and the lock records it.
 exclude-newer = "P7D"
 # trust-store data: every release is a revocation, the cooldown only delays it
-exclude-newer-package = { certifi = false }
+exclude-newer-package = { certifi = false, ty = false }
 
 [tool.ruff]
 line-length = 100
