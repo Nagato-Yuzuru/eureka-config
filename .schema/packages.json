@@ -101,6 +101,31 @@
           "title": "Completions",
           "type": "object"
         },
+        "env": {
+          "anyOf": [
+            {
+              "enum": [
+                "native",
+                "orbstack"
+              ],
+              "type": "string"
+            },
+            {
+              "items": {
+                "enum": [
+                  "native",
+                  "orbstack"
+                ],
+                "type": "string"
+              },
+              "minItems": 1,
+              "type": "array"
+            }
+          ],
+          "default": null,
+          "description": "runtime environment(s): native, orbstack, or a non-empty list",
+          "title": "Env"
+        },
         "mise": {
           "$ref": "#/$defs/Mise",
           "default": {
@@ -150,7 +175,7 @@
     },
     "Override": {
       "additionalProperties": false,
-      "description": "`{ when = <tag>, <field> = <value>, \u2026 }`: replaces the backend configuration on\nmachines matching `when`, in list order. Switching `via` starts the new backend\nafresh; otherwise each provided block replaces that block.",
+      "description": "`{ when = <tag>, [env = <env>], <field> = <value>, \u2026 }`: replaces the backend\nconfiguration on machines matching `when` (and `env`, if set), in list order. Switching\n`via` starts the new backend afresh; otherwise each provided block replaces that block.",
       "properties": {
         "brew": {
           "default": null,
@@ -178,6 +203,31 @@
             }
           ],
           "title": "Dnf"
+        },
+        "env": {
+          "anyOf": [
+            {
+              "enum": [
+                "native",
+                "orbstack"
+              ],
+              "type": "string"
+            },
+            {
+              "items": {
+                "enum": [
+                  "native",
+                  "orbstack"
+                ],
+                "type": "string"
+              },
+              "minItems": 1,
+              "type": "array"
+            }
+          ],
+          "default": null,
+          "description": "runtime environment(s): native, orbstack, or a non-empty list",
+          "title": "Env"
         },
         "mise": {
           "$ref": "#/$defs/Mise",
@@ -305,6 +355,31 @@
           ],
           "title": "Dnf"
         },
+        "env": {
+          "anyOf": [
+            {
+              "enum": [
+                "native",
+                "orbstack"
+              ],
+              "type": "string"
+            },
+            {
+              "items": {
+                "enum": [
+                  "native",
+                  "orbstack"
+                ],
+                "type": "string"
+              },
+              "minItems": 1,
+              "type": "array"
+            }
+          ],
+          "default": null,
+          "description": "runtime environment(s): native, orbstack, or a non-empty list",
+          "title": "Env"
+        },
         "on": {
           "items": {
             "description": "a machine tag: an OS, or os/arch",
@@ -393,6 +468,31 @@
           "title": "Completions",
           "type": "object"
         },
+        "env": {
+          "anyOf": [
+            {
+              "enum": [
+                "native",
+                "orbstack"
+              ],
+              "type": "string"
+            },
+            {
+              "items": {
+                "enum": [
+                  "native",
+                  "orbstack"
+                ],
+                "type": "string"
+              },
+              "minItems": 1,
+              "type": "array"
+            }
+          ],
+          "default": null,
+          "description": "runtime environment(s): native, orbstack, or a non-empty list",
+          "title": "Env"
+        },
         "on": {
           "items": {
             "description": "a machine tag: an OS, or os/arch",
@@ -469,6 +569,31 @@
           },
           "title": "Completions",
           "type": "object"
+        },
+        "env": {
+          "anyOf": [
+            {
+              "enum": [
+                "native",
+                "orbstack"
+              ],
+              "type": "string"
+            },
+            {
+              "items": {
+                "enum": [
+                  "native",
+                  "orbstack"
+                ],
+                "type": "string"
+              },
+              "minItems": 1,
+              "type": "array"
+            }
+          ],
+          "default": null,
+          "description": "runtime environment(s): native, orbstack, or a non-empty list",
+          "title": "Env"
         },
         "on": {
           "items": {

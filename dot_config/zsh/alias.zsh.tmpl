@@ -17,11 +17,11 @@ alias typora='open -a Typora'
 alias sed='gsed'
 alias date='gdate'
 alias cleanproxy='networksetup -setwebproxystate Wi-Fi off && networksetup -setsecurewebproxystate Wi-Fi off && networksetup -setautoproxystate Wi-Fi off'
-
-{{- $url := printf "http://%s:%d" .proxy.listen .proxy.port }}
-{{- $noProxy := .proxy.noProxy | join "," }}
-# Route selected CLIs through the local sing-box HTTP proxy (SSOT: .chezmoidata/proxy.toml).
-alias agy='HTTP_PROXY="{{ $url }}" HTTPS_PROXY="{{ $url }}" http_proxy="{{ $url }}" https_proxy="{{ $url }}" NO_PROXY="{{ $noProxy }}" no_proxy="{{ $noProxy }}" agy'
 {{- else }}
 alias ls='ls --color=auto'
 {{- end }}
+{{ $proxyHost := ternary .proxy.orbHost .proxy.listen (eq .machineEnv "orbstack") }}
+{{- $url := printf "http://%s:%d" $proxyHost .proxy.port }}
+{{- $noProxy := .proxy.noProxy | join "," }}
+# Route selected CLIs through sing-box (local on macOS/native Linux, host via OrbStack in VMs; SSOT: .chezmoidata/proxy.toml).
+alias agy='HTTP_PROXY="{{ $url }}" HTTPS_PROXY="{{ $url }}" http_proxy="{{ $url }}" https_proxy="{{ $url }}" NO_PROXY="{{ $noProxy }}" no_proxy="{{ $noProxy }}" agy'

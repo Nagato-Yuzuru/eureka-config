@@ -1,0 +1,14 @@
+[Unit]
+Description=Local sing-box HTTP proxy
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+Environment=PATH={{ .chezmoi.homeDir }}/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/bin/sh -c 'exec "$(mise -C "$HOME" which sing-box)" run -c "$HOME/.config/sing-box/10-base.json" -c "$HOME/.config/sing-box/90-local.json"'
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target

@@ -7,7 +7,8 @@
 # multi-version -> mise; Python CLI -> uv (`uv tool install`); bootstrap/self-updating
 # tools no package manager supplies -> upstream (runs after system, before uv).
 #
-#   on            os or os/arch tags.
+#   on / env      os or os/arch tags; optional env ("native", "orbstack", or list,
+#                 omitted = all).
 #   overrides     matching entries apply in order; switching `via` starts the new
 #                 backend afresh, otherwise each provided block replaces that block.
 #   completions   command -> sh command printing zsh completion. Generated files sit
@@ -247,8 +248,10 @@ on = ["darwin"]
 brew = { cask = "tailscale-app" }
 completions = { tailscale = "tailscale completion zsh" }
 
+# Native hosts only: OrbStack VMs route through the macOS host's sing-box via host.orb.internal.
 [packages.sing-box]
-on = ["darwin"]
+on = ["darwin", "linux"]
+env = "native"
 via = "mise"
 mise.version = "1.14.5"
 

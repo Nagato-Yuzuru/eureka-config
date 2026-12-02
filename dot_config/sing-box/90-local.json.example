@@ -1,0 +1,15 @@
+{
+  "outbounds": [
+    {
+      "type": "socks",
+      "tag": "upstream",
+      "server": "proxy.example.com",
+      "server_port": 1080,
+      "username": "user",
+      "password": "password"
+    }
+  ],
+  "route": {
+    "final": "upstream"
+  }
+}

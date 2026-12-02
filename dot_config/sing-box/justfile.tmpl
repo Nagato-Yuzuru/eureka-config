@@ -1,16 +1,22 @@
 set shell := ["bash", "-euo", "pipefail", "-c"]
 
-label := "local.sing-box"
 host := {{ .proxy.listen | quote }}
 port := {{ .proxy.port | toString | quote }}
+{{- if eq .chezmoi.os "darwin" }}
+label := "local.sing-box"
 state_dir := env_var_or_default("XDG_STATE_HOME", env_var("HOME") / {{ .xdg.stateHome | quote }}) / "sing-box"
 log_file := state_dir / "sing-box.log"
 plist := env_var("HOME") / "Library/LaunchAgents" / (label + ".plist")
 domain := "gui/" + `id -u`
 service := domain + "/" + label
+{{- else }}
+unit := "sing-box.service"
+{{- end }}
 
 default:
     @just --list
+
+{{- if eq .chezmoi.os "darwin" }}
 
 # Start sing-box via launchd (prompts 1Password once)
 up:
@@ -41,6 +47,38 @@ logs:
     mkdir -p {{ "{{ quote(state_dir) }}" }}
     touch {{ "{{ quote(log_file) }}" }}
     tail -n 50 -f {{ "{{ quote(log_file) }}" }}
+{{- else }}
+
+# Start sing-box via systemd user unit
+up:
+    test -f 90-local.json || { echo "Missing 90-local.json (cp 90-local.json.example 90-local.json && chmod 600 90-local.json)" >&2; exit 1; }
+    systemctl --user daemon-reload
+    systemctl --user start {{ "{{ unit }}" }}
+
+# Stop sing-box
+down:
+    systemctl --user stop {{ "{{ unit }}" }} 2>/dev/null || true
+
+# Restart sing-box
+restart:
+    test -f 90-local.json || { echo "Missing 90-local.json (cp 90-local.json.example 90-local.json && chmod 600 90-local.json)" >&2; exit 1; }
+    systemctl --user daemon-reload
+    systemctl --user restart {{ "{{ unit }}" }}
+
+# Show systemd and listening status
+status:
+    @systemctl --user is-active {{ "{{ unit }}" }} >/dev/null 2>&1 && echo "systemd: active" || echo "systemd: inactive"
+    @(exec 3<>/dev/tcp/{{ "{{ host }}" }}/{{ "{{ port }}" }}) 2>/dev/null && echo "proxy: listening on http://{{ "{{ host }}" }}:{{ "{{ port }}" }}" || echo "proxy: not listening"
+
+# Validate merged config
+check:
+    test -f 90-local.json || { echo "Missing 90-local.json (cp 90-local.json.example 90-local.json && chmod 600 90-local.json)" >&2; exit 1; }
+    sing-box check -c 10-base.json -c 90-local.json
+
+# Tail sing-box logs
+logs:
+    journalctl --user -u {{ "{{ unit }}" }} -n 50 -f
+{{- end }}
 
 # Export local JSON schema matching the installed sing-box binary
 schema:

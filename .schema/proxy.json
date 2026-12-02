@@ -2,7 +2,7 @@
   "$defs": {
     "Proxy": {
       "additionalProperties": false,
-      "description": "Local sing-box HTTP proxy SSOT: shared by sing-box config and shell proxy helpers.",
+      "description": "Local sing-box HTTP proxy SSOT (sing-box config, shell alias, JetBrains ACP).",
       "properties": {
         "listen": {
           "minLength": 1,
@@ -18,6 +18,11 @@
           "title": "Noproxy",
           "type": "array"
         },
+        "orbHost": {
+          "minLength": 1,
+          "title": "Orbhost",
+          "type": "string"
+        },
         "port": {
           "maximum": 65535,
           "minimum": 1024,
@@ -27,6 +32,7 @@
       },
       "required": [
         "listen",
+        "orbHost",
         "port"
       ],
       "title": "Proxy",

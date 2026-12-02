@@ -1,8 +1,8 @@
 """Schema and domain types for `.chezmoidata/*.toml`.
 
-A package declares where it installs (`on`), how it installs (`via` plus its backend
-block), zsh `completions`, and per-target `overrides` (each replacing the backend block
-or switching `via`). `via = "system"` resolves through `Platform.system`.
+A package declares where it installs (`on`, optional `env`), how it installs (`via` plus
+its backend block), zsh `completions`, and per-target `overrides` (each replacing the
+backend block or switching `via`). `via = "system"` resolves through `Platform.system`.
 """
 
 from __future__ import annotations
@@ -26,6 +26,11 @@ from pydantic import (
 
 Os = Literal["darwin", "linux"]
 Arch = Literal["arm64", "amd64"]
+Env = Literal["native", "orbstack"]
+OS_ENVS: dict[Os, tuple[Env, ...]] = {
+    "darwin": ("native",),
+    "linux": ("native", "orbstack"),
+}
 SystemBackend = Literal["brew", "dnf"]
 Backend = Literal["brew", "dnf", "mise", "uv", "upstream"]
 Via = Literal["system", "mise", "uv", "upstream"]
@@ -48,6 +53,7 @@ class Target:
 
     os: Os
     arch: Arch
+    env: Env
 
 
 class Platform(Strict):
@@ -58,10 +64,11 @@ class Platform(Strict):
 
 
 class Machine(Strict):
-    """One render target, keyed `<os>-<arch>`."""
+    """One render target. Keyed `<os>-<arch>` for native, `<os>-<arch>-<env>` otherwise."""
 
     platform: NonEmpty
     arch: Arch
+    env: Env = "native"
 
 
 class OsSel(Strict):
@@ -75,7 +82,7 @@ class OsSel(Strict):
         return self.os == t.os
 
     def targets(self) -> list[Target]:
-        return [Target(os=self.os, arch=a) for a in get_args(Arch)]
+        return [Target(os=self.os, arch=a, env=e) for a in get_args(Arch) for e in OS_ENVS[self.os]]
 
 
 class OsArchSel(Strict):
@@ -90,7 +97,7 @@ class OsArchSel(Strict):
         return self.os == t.os and self.arch == t.arch
 
     def targets(self) -> list[Target]:
-        return [Target(os=self.os, arch=self.arch)]
+        return [Target(os=self.os, arch=self.arch, env=e) for e in OS_ENVS[self.os]]
 
 
 Selector = OsSel | OsArchSel
@@ -124,6 +131,47 @@ SelectorField = Annotated[
     PlainSerializer(lambda s: s.tag, return_type=str),
     WithJsonSchema(
         {"type": "string", "enum": TAGS, "description": "a machine tag: an OS, or os/arch"}
+    ),
+]
+
+
+def parse_envs(v: Any) -> tuple[Env, ...]:
+    """`"native"` | `["native", "orbstack"]` (or an already-parsed tuple) -> tuple of envs."""
+    valid = get_args(Env)
+    match v:
+        case tuple() if v and all(x in valid for x in v):
+            return v
+        case str():
+            if v not in valid:
+                raise ValueError(f"unknown env {v!r}")
+            return (v,)
+        case list():
+            if not v:
+                raise ValueError("env list cannot be empty")
+            for x in v:
+                if not isinstance(x, str) or x not in valid:
+                    raise ValueError(f"unknown env {x!r}")
+            return tuple(dict.fromkeys(v))
+        case _:
+            raise ValueError("env must be 'native', 'orbstack', or a non-empty list of them")
+
+
+EnvField = Annotated[
+    tuple[Env, ...],
+    BeforeValidator(parse_envs),
+    PlainSerializer(lambda es: list(es), return_type=list[str]),
+    WithJsonSchema(
+        {
+            "anyOf": [
+                {"type": "string", "enum": list(get_args(Env))},
+                {
+                    "type": "array",
+                    "items": {"type": "string", "enum": list(get_args(Env))},
+                    "minItems": 1,
+                },
+            ],
+            "description": "runtime environment(s): native, orbstack, or a non-empty list",
+        }
     ),
 ]
 
@@ -301,11 +349,12 @@ _VIA_BLOCKS: dict[Via, frozenset[str]] = {
 
 
 class Override(Strict):
-    """`{ when = <tag>, <field> = <value>, … }`: replaces the backend configuration on
-    machines matching `when`, in list order. Switching `via` starts the new backend
-    afresh; otherwise each provided block replaces that block."""
+    """`{ when = <tag>, [env = <env>], <field> = <value>, … }`: replaces the backend
+    configuration on machines matching `when` (and `env`, if set), in list order. Switching
+    `via` starts the new backend afresh; otherwise each provided block replaces that block."""
 
     when: SelectorField
+    env: EnvField | None = None
     via: Via | None = None
     brew: Brew | None = None
     dnf: Dnf | None = None
@@ -313,11 +362,17 @@ class Override(Strict):
     uv: Uv | None = None
     upstream: Upstream | None = None
 
+    @model_validator(mode="after")
+    def _env_reaches_when(self) -> Override:
+        if self.env is not None and not (set(self.env) & set(OS_ENVS[self.when.os])):
+            raise ValueError(f"env {list(self.env)!r} never matches {self.when.tag!r}")
+        return self
+
     def matches(self, t: Target) -> bool:
-        return self.when.matches(t)
+        return self.when.matches(t) and (self.env is None or t.env in self.env)
 
     def targets(self) -> list[Target]:
-        return self.when.targets()
+        return [t for t in self.when.targets() if self.env is None or t.env in self.env]
 
 
 def _apply_override(pkg: Package, ov: Override) -> Package:
@@ -327,7 +382,7 @@ def _apply_override(pkg: Package, ov: Override) -> Package:
             f"overrides[{ov.when.tag}].{bad[0]}: no {bad[0]} block on a `via: {target_via}` package"
         )
     if ov.via is not None and ov.via != pkg.via:
-        common: dict[str, Any] = {"on": pkg.on}
+        common: dict[str, Any] = {"on": pkg.on, "env": pkg.env}
         if pkg.completions:
             common["completions"] = pkg.completions
         match target_via:
@@ -364,12 +419,17 @@ def _apply_override(pkg: Package, ov: Override) -> Package:
 
 class _Package(Strict):
     on: Annotated[list[SelectorField], Field(min_length=1)]
+    env: EnvField | None = None  # omitted means every env; string or non-empty list
     # command -> sh command printing its zsh completion; absent means none, {} is a mistake
     completions: Annotated[dict[NonEmpty, NonEmpty], Field(min_length=1)] = {}
     overrides: list[Override] = []
 
     @model_validator(mode="after")
     def _validate_package(self) -> Self:
+        if self.env is not None:
+            allowed = set(self.env)
+            if dead := [s.tag for s in self.on if not (allowed & set(OS_ENVS[s.os]))]:
+                raise ValueError(f"env {list(self.env)!r} never matches {dead}")
         if isinstance(self, SystemPackage | MisePackage | UvPackage | UpstreamPackage):
             for i, ov in enumerate(self.overrides):
                 for target in ov.targets():
@@ -380,7 +440,7 @@ class _Package(Strict):
         return self
 
     def matches(self, t: Target) -> bool:
-        return any(s.matches(t) for s in self.on)
+        return any(s.matches(t) for s in self.on) and (self.env is None or t.env in self.env)
 
     def for_target(self, t: Target) -> Package:
         assert isinstance(self, SystemPackage | MisePackage | UvPackage | UpstreamPackage)
@@ -498,9 +558,10 @@ class ZshDoc(Strict):
 
 
 class Proxy(Strict):
-    """Local sing-box HTTP proxy SSOT: shared by sing-box config and shell proxy helpers."""
+    """Local sing-box HTTP proxy SSOT (sing-box config, shell alias, JetBrains ACP)."""
 
     listen: NonEmpty
+    orbHost: NonEmpty  # how OrbStack Linux VMs reach the macOS host's sing-box
     port: Annotated[int, Field(ge=1024, le=65535)]
     noProxy: list[NonEmpty] = []
 
