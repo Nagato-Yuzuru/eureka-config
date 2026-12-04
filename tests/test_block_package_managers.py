@@ -1,8 +1,15 @@
 """Executable spec for dot_claude/hooks/executable_block-package-managers.sh, the PreToolUse
 hook that refuses npm/npx (pnpm and deno replace them) and the Python installers — pip,
-virtualenv, poetry, python -m pip/venv/ensurepip (uv replaces them) — in Bash commands.
+virtualenv, poetry, python -m pip/venv/ensurepip (uv replaces them) — in shell commands.
 
-- a blocked name in command position is blocked (exit 2): at the start, after a separator or a
+Runs every rule case against both wire protocols:
+- default (Claude Code): stdin {tool_name, tool_input.command}; exit 2 + stderr denies,
+  exit 0 + empty stdout/stderr allows
+- --agy (Antigravity): stdin {toolCall:{name, args:{CommandLine}}}; exit 0 + stdout JSON
+  {"decision":"deny","reason":...} denies, {"decision":"allow"} allows
+
+Invariants:
+- a blocked name in command position is blocked: at the start, after a separator or a
   subshell/substitution opener, behind the common wrappers (sudo, command, env, exec, time,
   nohup) and variable assignments, or spelled as a path
 - the same words anywhere else pass: inside quotes, in comments, as parts of other words, and
@@ -26,16 +33,55 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parent.parent
 HOOK = REPO_ROOT / "dot_claude" / "hooks" / "executable_block-package-managers.sh"
 BASH = "/bin/bash"  # the oldest bash the hook must run under (3.2 on macOS)
+PROTOCOLS = ("claude", "agy")
 
 
-def run(command: str, tool: str = "Bash", path: str | None = None) -> subprocess.CompletedProcess:
+def run_raw(
+    stdin: str, *, protocol: str = "claude", path: str | None = None
+) -> subprocess.CompletedProcess:
     env = dict(os.environ)
     if path is not None:
         env["PATH"] = path
-    payload = {"tool_name": tool, "tool_input": {"command": command}}
-    return subprocess.run(
-        [BASH, str(HOOK)], input=json.dumps(payload), capture_output=True, text=True, env=env
-    )
+    argv = [BASH, str(HOOK), *(["--agy"] if protocol == "agy" else [])]
+    return subprocess.run(argv, input=stdin, capture_output=True, text=True, env=env)
+
+
+def run(
+    command: str,
+    *,
+    protocol: str = "claude",
+    tool: str | None = None,
+    path: str | None = None,
+) -> subprocess.CompletedProcess:
+    if protocol == "agy":
+        payload = {
+            "toolCall": {
+                "name": tool or "run_command",
+                "args": {"CommandLine": command},
+            }
+        }
+    else:
+        payload = {"tool_name": tool or "Bash", "tool_input": {"command": command}}
+    return run_raw(json.dumps(payload), protocol=protocol, path=path)
+
+
+def assert_blocked(proc: subprocess.CompletedProcess, protocol: str, needle: str, ctx: str = ""):
+    if protocol == "agy":
+        assert proc.returncode == 0, (ctx, proc.stderr)
+        out = json.loads(proc.stdout)
+        assert out["decision"] == "deny", (ctx, out)
+        assert needle in out["reason"], (ctx, out)
+    else:
+        assert proc.returncode == 2, (ctx, proc.stderr)
+        assert needle in proc.stderr, (ctx, proc.stderr)
+
+
+def assert_allowed(proc: subprocess.CompletedProcess, protocol: str, ctx: str = ""):
+    if protocol == "agy":
+        assert (proc.returncode, proc.stderr) == (0, ""), (ctx, proc.stderr)
+        assert json.loads(proc.stdout) == {"decision": "allow"}, (ctx, proc.stdout)
+    else:
+        assert (proc.returncode, proc.stdout, proc.stderr) == (0, "", ""), ctx
 
 
 BLOCKED = [
@@ -66,17 +112,18 @@ ALLOWED = [
 ]
 
 
+@pytest.mark.parametrize("protocol", PROTOCOLS)
 @pytest.mark.parametrize("command", BLOCKED)
-def test_npm_in_command_position_is_blocked(command: str):
-    result = run(command)
-    assert result.returncode == 2, command
-    assert "BLOCKED: Do not use npm or npx." in result.stderr
+def test_npm_in_command_position_is_blocked(protocol: str, command: str):
+    assert_blocked(
+        run(command, protocol=protocol), protocol, "BLOCKED: Do not use npm or npx.", command
+    )
 
 
+@pytest.mark.parametrize("protocol", PROTOCOLS)
 @pytest.mark.parametrize("command", ALLOWED)
-def test_npm_outside_command_position_passes(command: str):
-    result = run(command)
-    assert (result.returncode, result.stderr) == (0, ""), command
+def test_npm_outside_command_position_passes(protocol: str, command: str):
+    assert_allowed(run(command, protocol=protocol), protocol, command)
 
 
 HEREDOC_ALLOWED = [
@@ -99,24 +146,27 @@ HEREDOC_BLOCKED = [
 ]
 
 
+@pytest.mark.parametrize("protocol", PROTOCOLS)
 @pytest.mark.parametrize("command", HEREDOC_ALLOWED)
-def test_quoted_heredoc_bodies_are_text(command: str):
-    result = run(command)
-    assert (result.returncode, result.stderr) == (0, ""), command
+def test_quoted_heredoc_bodies_are_text(protocol: str, command: str):
+    assert_allowed(run(command, protocol=protocol), protocol, command)
 
 
+@pytest.mark.parametrize("protocol", PROTOCOLS)
 @pytest.mark.parametrize("command", HEREDOC_BLOCKED)
-def test_commands_around_and_inside_expanded_heredocs_are_checked(command: str):
-    result = run(command)
-    assert result.returncode == 2, command
-    assert "BLOCKED: Do not use npm or npx." in result.stderr
+def test_commands_around_and_inside_expanded_heredocs_are_checked(protocol: str, command: str):
+    assert_blocked(
+        run(command, protocol=protocol), protocol, "BLOCKED: Do not use npm or npx.", command
+    )
 
 
-def test_other_tools_pass():
-    assert run("npm i", tool="Read").returncode == 0
+@pytest.mark.parametrize(("protocol", "other_tool"), [("claude", "Read"), ("agy", "read_file")])
+def test_other_tools_pass(protocol: str, other_tool: str):
+    assert_allowed(run("npm i", protocol=protocol, tool=other_tool), protocol)
 
 
-def test_blocks_without_gnu_grep(tmp_path: Path):
+@pytest.mark.parametrize("protocol", PROTOCOLS)
+def test_blocks_without_gnu_grep(tmp_path: Path, protocol: str):
     """Only bash builtins, jq, and sed on PATH: no grep of any flavor."""
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
@@ -124,17 +174,27 @@ def test_blocks_without_gnu_grep(tmp_path: Path):
         found = shutil.which(tool)
         assert found, tool
         (bin_dir / tool).symlink_to(found)
-    result = run("npm install", path=str(bin_dir))
-    assert result.returncode == 2
-    assert "BLOCKED: Do not use npm or npx." in result.stderr
+    assert_blocked(
+        run("npm install", protocol=protocol, path=str(bin_dir)),
+        protocol,
+        "BLOCKED: Do not use npm or npx.",
+    )
 
 
-def test_missing_jq_blocks(tmp_path: Path):
+@pytest.mark.parametrize("protocol", PROTOCOLS)
+def test_missing_jq_blocks(tmp_path: Path, protocol: str):
     empty = tmp_path / "empty"
     empty.mkdir()
-    result = run("ls", path=str(empty))
-    assert result.returncode == 2
-    assert "jq is unavailable" in result.stderr
+    assert_blocked(
+        run("ls", protocol=protocol, path=str(empty)),
+        protocol,
+        "jq is unavailable",
+    )
+
+
+@pytest.mark.parametrize("stdin", ["", "not json", "[]"])
+def test_agy_unparseable_input_denies(stdin: str):
+    assert_blocked(run_raw(stdin, protocol="agy"), "agy", "could not parse its input")
 
 
 PYTHON_BLOCKED = [
@@ -159,14 +219,18 @@ PYTHON_ALLOWED = [
 ]
 
 
+@pytest.mark.parametrize("protocol", PROTOCOLS)
 @pytest.mark.parametrize("command", PYTHON_BLOCKED)
-def test_python_installers_in_command_position_are_blocked(command: str):
-    result = run(command)
-    assert result.returncode == 2, command
-    assert "BLOCKED: Python packages and environments go through uv" in result.stderr
+def test_python_installers_in_command_position_are_blocked(protocol: str, command: str):
+    assert_blocked(
+        run(command, protocol=protocol),
+        protocol,
+        "BLOCKED: Python packages and environments go through uv",
+        command,
+    )
 
 
+@pytest.mark.parametrize("protocol", PROTOCOLS)
 @pytest.mark.parametrize("command", PYTHON_ALLOWED)
-def test_python_itself_uv_and_names_outside_command_position_pass(command: str):
-    result = run(command)
-    assert (result.returncode, result.stderr) == (0, ""), command
+def test_python_itself_uv_and_names_outside_command_position_pass(protocol: str, command: str):
+    assert_allowed(run(command, protocol=protocol), protocol, command)

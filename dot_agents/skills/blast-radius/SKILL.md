@@ -8,7 +8,7 @@ disable-model-invocation: true
 
 Find what a change breaks somewhere else, before it ships. Use for "blast radius of X", "what could this break", or reviewing a small diff you don't trust yet.
 
-The `explore` agent's explain mode tells you what the code does. The code's history tells you why it's shaped that way, and step 1 reads it. Blast radius tells you what it breaks somewhere else.
+Code explanation tells you what the code does. The code's history tells you why it's shaped that way, and step 1 reads it. Blast radius tells you what it breaks somewhere else.
 
 Listing the callers is not the job. The agent can grep those in a second. The job is the breakage grep won't show you.
 
@@ -40,7 +40,7 @@ Step 4 is usually one small script that imports the same library the app ships a
    - Cleanup runs at the end of a scope, and the scope can be bigger than it looks. An unmount or teardown handler can run after the state it uses is gone. A Rust lock guard lives until the end of its statement, so a `match` on a locked value holds the lock for the whole `match`. A Go `defer` waits for the function to return, not for the loop iteration.
    - A shell pipeline stage runs in a subshell, so variables it sets are gone when the pipeline ends.
 4. Be honest about each risk. Give it a real chance of happening and a real cost if it does. Keep the risks you confirmed. List the ones you checked and cleared separately. Cite a real `file:line`, a search that finds nothing is still an answer, and never make up a caller or an API.
-5. Prove the one fact. Write a script or test that runs the real code, run it, and paste what happened. When the proof needs its own harness or fixtures, hand the fact to the `oracle` agent as a claim.
+5. Prove the one fact. Write a script or test that runs the real code, run it, and paste what happened. When the proof needs its own harness or fixtures, hand the fact to an independent verification pass as a claim.
 6. For a big or wide change, get more reads that aren't anchored on yours. Spawn two or three fresh agents in one message, never forks. Give each the diff and steps 2 to 5 of this skill, but not your writeup: an agent handed your conclusion tends to confirm it. Give each a different lens: who consumes what the change outputs (callers, data formats, other languages), when the changed code runs (lifecycle, concurrency, teardown), or what it assumes about its dependencies (pinned versions, config, environment). Agents with identical briefs share the same blind spots, so the lens is what makes their reads independent. Merge their findings into yours. A risk that two reads found independently is the strongest signal. A risk that only one read found still needs its own proof before it goes in the writeup.
 
 ## What to hand back

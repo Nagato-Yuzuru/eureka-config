@@ -1,0 +1,8 @@
+| Intent               | Command                                  |
+| -------------------- | ---------------------------------------- |
+| Install dependencies | `pnpm install`                           |
+| Add a package        | `pnpm add <pkg>`                         |
+| Run a script         | `pnpm run <script>` or `pnpm <script>`   |
+| One-off execution    | `pnpm dlx <pkg>` or `deno run npm:<pkg>` |
+
+Prefer `deno run npm:<pkg>` for non-interactive, minimal-access tools (formatters, type checkers, codegen); `pnpm dlx` for interactive CLIs or tools needing filesystem/network access.

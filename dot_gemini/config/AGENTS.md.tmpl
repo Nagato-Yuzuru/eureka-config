@@ -1,0 +1,23 @@
+# Global Preferences
+
+## Engineering — Load the Skill
+
+**Any engineering task — writing, changing, reviewing, or designing code that will run or be kept (anything beyond a one-off throwaway) — load the `engineering` skill first.** It carries the discipline and operating procedures; each principle is its own `principle-*` skill in `~/.agents/skills/` — load it when you apply it, and cite what changed a decision.
+
+## Shell Environment
+
+Commands run in a non-interactive shell inside the sandbox, so interactive zsh aliases (`rm -i`, `mv -i`, `gsed`, `gdate`) are **not** active.
+{{- if eq .chezmoi.os "darwin" }}
+On macOS, `sed` and `date` resolve to the system BSD binaries (`/usr/bin/sed`, `/bin/date`) — use BSD syntax or invoke `gsed`/`gdate` explicitly.
+{{- end }}
+
+## JavaScript / TypeScript
+
+Package manager is `pnpm` — never `npm`/`npx`. (A PreToolUse hook also blocks them; its error message carries this map.)
+
+{{ template "agent-js-toolchain" }}
+## Python
+
+(A PreToolUse hook blocks pip, virtualenv, poetry, and `python -m pip`/`venv`; its error message carries this map.)
+
+{{ template "agent-python-toolchain" -}}

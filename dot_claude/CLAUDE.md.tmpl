@@ -13,7 +13,7 @@ Allowed without asking:
 - the workspace: project directory plus `permissions.additionalDirectories` (`/add-dir`)
 - `{{ if eq .chezmoi.os "darwin" }}/private/tmp/**{{ else }}/tmp/**{{ end }}` — the OS's shared scratch; clone-and-inspect work goes here or in the session scratchpad
 - auto-memory for the current project (`~/.claude/projects/<current slug>/memory/`)
-- read-only, Claude Code's own layout: `~/.claude/projects/<current slug>/**`, `~/.claude/{plugins,skills,agents,commands,rules,output-styles}/**`, `~/.claude/CLAUDE.md`, `~/.claude/keybindings.json`
+- read-only, Claude Code's own layout and shared skills: `~/.claude/projects/<current slug>/**`, `~/.claude/{plugins,skills,agents,commands,rules,output-styles}/**`, `~/.agents/skills/**`, `~/.claude/CLAUDE.md`, `~/.claude/keybindings.json`
 
 Everything else asks. Authorization has three lifetimes:
 
@@ -43,35 +43,12 @@ The Bash tool runs through my interactive zsh config (shell snapshot), so these 
 
 Package manager is `pnpm` — never `npm`/`npx`. (A PreToolUse hook also blocks them; its error message carries this map.)
 
-| Intent               | Command                                  |
-| -------------------- | ---------------------------------------- |
-| Install dependencies | `pnpm install`                           |
-| Add a package        | `pnpm add <pkg>`                         |
-| Run a script         | `pnpm run <script>` or `pnpm <script>`   |
-| One-off execution    | `pnpm dlx <pkg>` or `deno run npm:<pkg>` |
-
-Prefer `deno run npm:<pkg>` for non-interactive, minimal-access tools (formatters, type checkers, codegen); `pnpm dlx` for interactive CLIs or tools needing filesystem/network access.
-
+{{ template "agent-js-toolchain" }}
 ## Python
 
-- **Packages and environments go through `uv`, never pip, virtualenv, poetry, or `python -m pip`/`venv`** — so installs keep the 7-day release cooldown and land in a manifest. (A PreToolUse hook blocks those; its error message carries this map.) Plain `python3` is fine for stdlib-only code; inside a uv project, run the project's code with `uv run`, which uses the project environment.
-- Static type checking: `ty`.
-- Single-file scripts with deps: PEP 723 inline metadata + `uv run file.py`, not a full project. Manage the metadata through uv — `uv init --script` to create, `uv add --script` to add deps — not by hand-editing the inline block (it is a tool-owned file, per principle-reproducible-state).
+(A PreToolUse hook blocks pip, virtualenv, poetry, and `python -m pip`/`venv`; its error message carries this map.)
 
-| Intent                         | Command                           |
-| ------------------------------ | --------------------------------- |
-| Create / sync environment      | `uv sync`                         |
-| Add a package                  | `uv add <pkg>`                    |
-| Add a dev dependency           | `uv add --dev <pkg>`              |
-| Run a script                   | `uv run <script>`                 |
-| One-off tool execution         | `uvx <tool>`                      |
-| Stdlib-only one-off            | `python3 -c …` / `python3 x.py`   |
-| One-off needing a package      | `uv run --with <pkg> python …`    |
-| Create a PEP 723 script        | `uv init --script <file.py>`      |
-| Add a dep to a PEP 723 script  | `uv add --script <file.py> <pkg>` |
-| Run a PEP 723 inline-meta file | `uv run <file.py>`                |
-| Type-check project / file      | `ty check [path]`                 |
-
+{{ template "agent-python-toolchain" }}
 ## Subagents — Model Routing
 
 Delegation criteria and the routing table live in the `engineering` index. **Always set the model explicitly** — the Agent tool's `model` param, and `opts.model` on every Workflow `agent()` call; both otherwise silently inherit the main-loop model.
