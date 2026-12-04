@@ -1,23 +1,60 @@
 #!/usr/bin/env bash
-# PreToolUse hook: block the package managers that bypass the chosen toolchains in Bash
+# PreToolUse hook: block the package managers that bypass the chosen toolchains in shell
 # commands — npm/npx (pnpm and deno replace them) and the Python installers: pip,
 # virtualenv, poetry, and python -m pip/venv/ensurepip (uv replaces them). Running python
 # itself passes: stdlib code installs nothing, and code that needs a package fails on the
 # import, whose fix is an install this hook stops.
-# Reads tool input from stdin (JSON with tool_name and tool_input). Matching uses only
-# bash and jq, so no missing tool can turn a match into a silent pass; without jq it
-# blocks rather than guess.
+#
+# Protocols:
+#   default (Claude Code): stdin {tool_name, tool_input.command}; exit 2 + stderr denies.
+#   --agy (Antigravity):   stdin {toolCall:{name, args:{CommandLine}}}; stdout JSON
+#                          {"decision":"allow"} or {"decision":"deny","reason":...}.
+#
+# Matching uses only bash and jq, so no missing tool can turn a match into a silent pass;
+# without jq it blocks rather than guess.
 
 set -uo pipefail
 
+MODE="claude"
+if [[ "${1:-}" == "--agy" ]]; then
+    MODE="agy"
+fi
+
+allow() {
+    if [[ "$MODE" == "agy" ]]; then
+        printf '{"decision":"allow"}\n'
+    fi
+    exit 0
+}
+
+deny() {
+    if [[ "$MODE" == "agy" ]]; then
+        jq -cn --arg reason "$1" '{decision:"deny",reason:$reason}'
+        exit 0
+    fi
+    printf '%s\n' "$1" >&2
+    exit 2
+}
+
 if ! command -v jq >/dev/null; then
+    if [[ "$MODE" == "agy" ]]; then
+        printf '{"decision":"deny","reason":"BLOCKED: jq is unavailable, so block-package-managers.sh cannot check this command."}\n'
+        exit 0
+    fi
     echo "BLOCKED: jq is unavailable, so block-package-managers.sh cannot check this command." >&2
     exit 2
 fi
 
 INPUT=$(cat)
-[[ "$(jq -r '.tool_name // empty' <<<"$INPUT")" == "Bash" ]] || exit 0
-COMMAND=$(jq -r '.tool_input.command // empty' <<<"$INPUT")
+if [[ "$MODE" == "agy" ]]; then
+    jq -e 'type == "object"' >/dev/null 2>&1 <<<"$INPUT" ||
+        deny "block-package-managers.sh could not parse its input"
+    [[ "$(jq -r '.toolCall.name | strings' <<<"$INPUT")" == "run_command" ]] || allow
+    COMMAND=$(jq -r '.toolCall.args.CommandLine // empty' <<<"$INPUT")
+else
+    [[ "$(jq -r '.tool_name // empty' <<<"$INPUT")" == "Bash" ]] || allow
+    COMMAND=$(jq -r '.tool_input.command // empty' <<<"$INPUT")
+fi
 
 # A blocked name counts only in command position:
 # 1. Drop the bodies of heredocs with a quoted delimiter (<<'X', <<"X", <<\X): the shell
@@ -62,8 +99,7 @@ in_command_position() {
 }
 
 if in_command_position 'np[mx]'; then
-    cat >&2 <<'EOF'
-BLOCKED: Do not use npm or npx.
+    deny "BLOCKED: Do not use npm or npx.
 
 Use instead:
   npm install  → pnpm install
@@ -71,9 +107,7 @@ Use instead:
   npm add X    → pnpm add X
   npx X        → pnpm dlx X  (or  deno run npm:X  for non-interactive tools)
 
-This is enforced by user policy. See ~/.claude/CLAUDE.md for details.
-EOF
-    exit 2
+This is enforced by user policy."
 fi
 
 # python[X.Y] … -m pip|venv|ensurepip, with any options before -m.
@@ -82,8 +116,7 @@ python_installs() {
 }
 
 if in_command_position 'pip[0-9.]*|virtualenv|poetry' || python_installs; then
-    cat >&2 <<'EOF'
-BLOCKED: Python packages and environments go through uv, not pip, virtualenv, poetry, or
+    deny "BLOCKED: Python packages and environments go through uv, not pip, virtualenv, poetry, or
 python -m pip/venv/ensurepip. Plain python3 is fine for stdlib-only code.
 
 Use instead:
@@ -92,9 +125,7 @@ Use instead:
   python -m venv / virtualenv → uv sync in a project, uv venv otherwise
   one-off tool                → uvx X
 
-This is enforced by user policy. See ~/.claude/CLAUDE.md for details.
-EOF
-    exit 2
+This is enforced by user policy."
 fi
 
-exit 0
+allow

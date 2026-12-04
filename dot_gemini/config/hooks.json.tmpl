@@ -1,0 +1,30 @@
+{
+  "block-package-managers": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "{{ .chezmoi.homeDir }}/.claude/hooks/block-package-managers.sh --agy",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  },
+  "protect-lockfiles": {
+    "PreToolUse": [
+      {
+        "matcher": "write_file|edit_file|write_to_file|replace_file_content|multi_replace_file_content",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "{{ .chezmoi.homeDir }}/.claude/hooks/protect-lockfiles.sh --agy",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -217,6 +217,7 @@ real() {
 # unresolvable root (a symlink loop) falls back to its unresolved spelling:
 # nothing beneath it resolves either, so no allow step can match through it.
 if real "$HOME/.claude"; then CLAUDE_R="$REAL"; else CLAUDE_R="$_PG_P"; fi
+if real "$HOME/.agents/skills"; then AGENTS_SKILLS_R="$REAL"; else AGENTS_SKILLS_R="$_PG_P"; fi
 if real /tmp; then TMP_R="$REAL"; else TMP_R="$_PG_P"; fi
 
 # claude_root REL -> ROOT: ~/.claude/REL resolved like any target. Without a
@@ -369,6 +370,7 @@ allowed() {
     claude_root "projects/$slug/memory"
     under "$R" "$ROOT" && return 0
     if [[ "$needed" == r ]]; then
+        under "$R" "$AGENTS_SKILLS_R" && return 0
         for d in "projects/$slug" plugins skills agents commands rules output-styles; do
             claude_root "$d"
             under "$R" "$ROOT" && return 0

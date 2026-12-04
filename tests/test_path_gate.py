@@ -945,6 +945,20 @@ class TestMemoryAndWhitelist:
         assert check(home, shared / "x.md", "r", project) == ALLOW  # same file
         assert check(home, sandbox / "other.md", "r", project) == ASK
 
+    def test_shared_agents_skills_read_only(self, home, project):
+        skill = home / ".agents" / "skills" / "demo"
+        (skill / "references").mkdir(parents=True)
+        ref = skill / "references" / "doc.md"
+        ref.write_text("hi")
+        (home / ".claude" / "skills").mkdir(parents=True, exist_ok=True)
+        link = home / ".claude" / "skills" / "demo"
+        link.symlink_to("../../.agents/skills/demo")
+        assert check(home, ref, "r", project) == ALLOW
+        assert check(home, link / "references" / "doc.md", "r", project) == ALLOW
+        assert check(home, ref, "w", project) == ASK
+        assert check(home, link / "references" / "doc.md", "w", project) == ASK
+        assert check(home, home / ".agents" / "other.md", "r", project) == ASK
+
     @pytest.mark.parametrize(
         ("project_path", "slug", "near_miss"),
         [

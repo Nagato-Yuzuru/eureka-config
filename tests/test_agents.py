@@ -5,11 +5,10 @@ Invariants every valid agent config satisfies:
   instructions use the Write tool, so blocking it makes the memory feature inert
   (a ``tools:`` allowlist is fine: Claude Code re-adds Write/Edit for memory agents)
 - frontmatter ``name`` equals the file stem, case included — APFS hides case renames
-- every hook command a claude-managed.d fragment references exists as an ``executable_``
-  source under dot_claude/hooks/
+- every hook command a registration references exists as an ``executable_`` source
 - routing has one source, .chezmoidata/claude.toml: every agent is the role of exactly one
-  routing class and renders that class's model and effort, and no other file under
-  dot_claude/ spells a model name the routing declares
+  routing class and renders that class's model and effort, and no other file spells a
+  model name the routing declares
 
 Behavior of require-agent-model.sh, driven as a subprocess with a fake $HOME (and a fake
 project dir) holding synthetic agent files: an Agent/Task call passes only with an
@@ -144,10 +143,19 @@ def test_memory_agents_keep_write_tools():
 
 def test_managed_hook_commands_exist():
     referenced: set[str] = set()
-    for source in [*sorted(MANAGED_DIR.glob("*.json*")), *agent_files()]:
+    agy_hooks = REPO_ROOT / "dot_gemini" / "config" / "hooks.json.tmpl"
+    for source in [*sorted(MANAGED_DIR.glob("*.json*")), *agent_files(), agy_hooks]:
         referenced.update(re.findall(r"/\.claude/hooks/([A-Za-z0-9_.-]+)", source.read_text()))
     missing = sorted(name for name in referenced if not (HOOKS_DIR / f"executable_{name}").exists())
     assert not missing, f"fragments or agents reference hooks with no executable_ source: {missing}"
+
+
+def test_agy_hooks_json_renders_valid_json():
+    rendered = render(REPO_ROOT / "dot_gemini" / "config" / "hooks.json.tmpl")
+    parsed = json.loads(rendered)
+    assert isinstance(parsed, dict) and parsed
+    for name, spec in parsed.items():
+        assert isinstance(spec, dict) and "PreToolUse" in spec, name
 
 
 def test_explore_registers_its_write_gate():
@@ -200,7 +208,10 @@ def model_names() -> re.Pattern[str]:
 
 def test_model_names_live_only_in_the_routing_data():
     listed = subprocess.run(
-        ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "dot_claude"],
+        [
+            "git", "ls-files", "-z", "--cached", "--others", "--exclude-standard",
+            "dot_claude", "dot_agents", "dot_gemini",
+        ],
         cwd=REPO_ROOT, capture_output=True, text=True, check=True,
     ).stdout.split("\0")  # fmt: skip
     names = model_names()

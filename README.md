@@ -39,6 +39,8 @@ container.
 | `.chezmoidata/packages.toml` | every tool, one table each |
 | `.chezmoidata/packages.local.toml` | this machine's extra packages (gitignored) |
 | `tools/inventory/` | the inventory compiler; its types generate `.schema/` |
+| `dot_agents/` | shared skills across Claude Code and Antigravity (`~/.agents/skills`) |
 | `dot_claude/` | Claude Code: CLAUDE.md, hooks, skills, agents |
+| `dot_gemini/` | Antigravity (`agy`): AGENTS.md, hooks, skills, keybindings |
 | `claude-managed.d/` | the parts of `~/.claude/settings.json` chezmoi owns ([semantics](tools/claude_managed.py)) |
 | `claude/mods/` | Claude Code mods, linked to `~/.claude/mods` ([README](claude/mods/README.md)) |
