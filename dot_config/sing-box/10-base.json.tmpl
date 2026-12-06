@@ -7,18 +7,13 @@
   "dns": {
     "servers": [
       {
-        "type": "dhcp",
-        "tag": "dns-local"
+        "type": "https",
+        "tag": "dns-local",
+        "server": "223.5.5.5"
       },
       {
-        "type": "tailscale",
-        "tag": "dns-tailscale",
-        "endpoint": "ts-in"
-      },
-      {
-        "type": "fakeip",
-        "tag": "dns-fakeip",
-        "inet4_range": "198.19.0.0/16"
+        "type": "local",
+        "tag": "dns-system"
       }
     ],
     "rules": [
@@ -26,43 +21,16 @@
         "domain_suffix": [
           "ts.net"
         ],
-        "server": "dns-tailscale"
-      },
-      {
-        "rule_set": "geosite-cn",
-        "server": "dns-local"
-      },
-      {
-        "query_type": [
-          "A",
-          "AAAA"
-        ],
-        "server": "dns-fakeip"
-      },
-      {
-        "action": "predefined",
-        "rcode": "NOERROR"
+        "server": "dns-system"
       }
     ],
-    "final": "dns-local"
+    "final": "dns-local",
+    "strategy": "ipv4_only"
   },
   "http_clients": [
     {
       "tag": "proxy-http",
       "detour": "upstream"
-    }
-  ],
-  "endpoints": [
-    {
-      "type": "tailscale",
-      "tag": "ts-in",
-      "state_directory": {{ joinPath .chezmoi.homeDir .xdg.stateHome "sing-box" "tailscale" | toJson }},
-      "taildrop_directory": {{ joinPath .chezmoi.homeDir .xdg.stateHome "sing-box" "taildrop" | toJson }},
-      "hostname": {{ printf "%s-singbox" .chezmoi.hostname | toJson }},
-      "advertise_tags": [
-        "tag:exit-node"
-      ],
-      "advertise_exit_node": true
     }
   ],
   "inbounds": [
@@ -92,6 +60,13 @@
       },
       {
         "type": "remote",
+        "tag": "geosite-apple",
+        "format": "binary",
+        "url": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geosite/apple.srs",
+        "update_interval": "1d"
+      },
+      {
+        "type": "remote",
         "tag": "geoip-cn",
         "format": "binary",
         "url": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geoip/cn.srs",
@@ -103,15 +78,11 @@
         "action": "sniff"
       },
       {
-        "protocol": "dns",
-        "action": "hijack-dns"
-      },
-      {
         "domain_suffix": [
           "ts.net"
         ],
         "action": "resolve",
-        "server": "dns-tailscale"
+        "server": "dns-system"
       },
       {
         "ip_is_private": true,
@@ -133,6 +104,7 @@
       {
         "rule_set": [
           "geosite-cn",
+          "geosite-apple",
           "geoip-cn"
         ],
         "outbound": "direct"
@@ -142,8 +114,7 @@
   "experimental": {
     "cache_file": {
       "enabled": true,
-      "path": {{ joinPath .chezmoi.homeDir .xdg.stateHome "sing-box" "cache.db" | toJson }},
-      "store_fakeip": true
+      "path": {{ joinPath .chezmoi.homeDir .xdg.stateHome "sing-box" "cache.db" | toJson }}
     }
   }
 }

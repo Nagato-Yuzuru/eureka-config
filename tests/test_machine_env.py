@@ -122,15 +122,13 @@ def test_chezmoiignore_deploys_sing_box_per_machine_type(tmp_path: Path):
     assert ".config/sing-box/justfile" in darwin
     assert ".config/sing-box/90-local.json.tpl.example" in darwin
     assert "Library/LaunchAgents/local.sing-box.plist" in darwin
-    assert ".config/sing-box/90-local.json.example" not in darwin
     assert ".config/systemd/user/sing-box.service" not in darwin
 
-    # Native Linux: systemd user unit + plain 90-local.json example
+    # Native Linux: systemd user unit + op-inject example
     assert ".config/sing-box/10-base.json" in native_linux
     assert ".config/sing-box/justfile" in native_linux
-    assert ".config/sing-box/90-local.json.example" in native_linux
+    assert ".config/sing-box/90-local.json.tpl.example" in native_linux
     assert ".config/systemd/user/sing-box.service" in native_linux
-    assert ".config/sing-box/90-local.json.tpl.example" not in native_linux
     assert "Library/LaunchAgents/local.sing-box.plist" not in native_linux
 
     # OrbStack Linux: uses macOS host's sing-box, deploys none locally
@@ -149,7 +147,8 @@ def test_sing_box_justfile_matches_service_manager():
     linux = render_template("dot_config/sing-box/justfile.tmpl", "linux", env="native")
     assert linux.returncode == 0, linux.stderr
     assert "systemctl --user" in linux.stdout
-    assert "90-local.json" in linux.stdout
+    assert "op inject" in linux.stdout
+    assert "90-local.json.tpl" in linux.stdout
     assert "launchctl" not in linux.stdout
 
 
@@ -158,4 +157,5 @@ def test_sing_box_systemd_unit_renders():
     assert proc.returncode == 0, proc.stderr
     assert 'mise -C "$HOME" which sing-box' in proc.stdout
     assert "10-base.json" in proc.stdout
-    assert "90-local.json" in proc.stdout
+    assert "op inject" in proc.stdout
+    assert "90-local.json.tpl" in proc.stdout

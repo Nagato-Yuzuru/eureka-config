@@ -12,7 +12,6 @@ README.md
 {{ if ne .chezmoi.os "darwin" -}}
 .Brewfile
 .config/ghostty
-.config/sing-box/90-local.json.tpl.example
 .config/wezterm
 .config/1Password
 .jetbrains/acp.json
@@ -25,7 +24,6 @@ Library/LaunchAgents/local.sing-box.plist
 .config/sing-box
 {{ end -}}
 {{ if or (ne .chezmoi.os "linux") (eq .machineEnv "orbstack") -}}
-.config/sing-box/90-local.json.example
 .config/systemd/user/sing-box.service
 {{ end -}}
 
