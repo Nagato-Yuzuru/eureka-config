@@ -36,3 +36,15 @@
     refreshPeriod = "168h"
     [".config/rex".pull]
         args = ["--ff-only"]
+
+# Agent skills synced for Antigravity via dot_gemini/config/skills.json.tmpl.
+# Mirrors the cross-tool skills plugins from claude-managed.d/plugins.json.
+["{{ .xdg.dataHome }}/agent-plugins/mattpocock-skills"]
+    type = "git-repo"
+    url = "git@github.com:mattpocock/skills.git"
+    refreshPeriod = "168h"
+
+["{{ .xdg.dataHome }}/agent-plugins/modern-go-guidelines"]
+    type = "git-repo"
+    url = "git@github.com:JetBrains/go-modern-guidelines.git"
+    refreshPeriod = "168h"
