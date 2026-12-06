@@ -13,6 +13,7 @@ local plain plugins that share their marketplace and checks.
 | Plugin                   | What it does                                                                                                        |
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------- |
 | [`jbcontext`](jbcontext) | Air Context semantic code search, per repo: the `context-search` skill, and session hooks that keep the index fresh |
+| [`ty-lsp`](ty-lsp)       | ty as the Python language server, run through `uv` so a project's pinned ty wins over the global one                |
 
 ## jbcontext: enabled per repo
 
