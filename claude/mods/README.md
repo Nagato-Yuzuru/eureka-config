@@ -13,6 +13,7 @@ local plain plugins that share their marketplace and checks.
 | Plugin                   | What it does                                                                                                        |
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------- |
 | [`jbcontext`](jbcontext) | Air Context semantic code search, per repo: the `context-search` skill, and session hooks that keep the index fresh |
+| [`ty-lsp`](ty-lsp)       | ty as the Python language server, run through `uv` so a project's pinned ty wins over the global one                |
 
 ## jbcontext: enabled per repo
 
@@ -39,6 +40,16 @@ deletes what was uploaded.
 that the CLI is installed at: the skill is the one released with that version,
 and the plugin's version mirrors it. Edit none by hand; the vendor-sync PR moves
 them together.
+
+## ty-lsp: runs the project's own ty
+
+The server starts as `uv run --directory "$CLAUDE_PROJECT_DIR" --no-sync ty
+server`, so a project that pins ty gets its pinned version, and uv resolves the
+binary from the project's environment and config. That is code the repository
+controls, run as soon as a Python file is opened. Claude Code's workspace trust
+is the boundary, as it is for the project's hooks and MCP servers, and as an
+IDE's trust is for its language servers. `--no-sync` keeps the start from
+installing anything.
 
 ## How it is wired
 
