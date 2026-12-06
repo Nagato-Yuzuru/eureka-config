@@ -41,6 +41,16 @@ that the CLI is installed at: the skill is the one released with that version,
 and the plugin's version mirrors it. Edit none by hand; the vendor-sync PR moves
 them together.
 
+## ty-lsp: runs the project's own ty
+
+The server starts as `uv run --directory "$CLAUDE_PROJECT_DIR" --no-sync ty
+server`, so a project that pins ty gets its pinned version, and uv resolves the
+binary from the project's environment and config. That is code the repository
+controls, run as soon as a Python file is opened. Claude Code's workspace trust
+is the boundary, as it is for the project's hooks and MCP servers, and as an
+IDE's trust is for its language servers. `--no-sync` keeps the start from
+installing anything.
+
 ## How it is wired
 
 ```
