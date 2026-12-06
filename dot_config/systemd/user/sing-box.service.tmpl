@@ -6,7 +6,7 @@ Wants=network-online.target
 [Service]
 Type=simple
 Environment=PATH={{ .chezmoi.homeDir }}/.local/bin:/usr/local/bin:/usr/bin:/bin
-ExecStart=/bin/sh -c 'exec "$(mise -C "$HOME" which sing-box)" run -c "$HOME/.config/sing-box/10-base.json" -c "$HOME/.config/sing-box/90-local.json"'
+ExecStart=/bin/bash -c 'exec "$(mise -C "$HOME" which sing-box)" run -c "$HOME/.config/sing-box/10-base.json" -c <(op inject -i "$HOME/.config/sing-box/90-local.json.tpl")'
 Restart=on-failure
 RestartSec=3
 
