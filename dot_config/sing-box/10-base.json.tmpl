@@ -7,15 +7,68 @@
   "dns": {
     "servers": [
       {
-        "type": "local",
-        "tag": "local"
+        "type": "dhcp",
+        "tag": "dns-local"
+      },
+      {
+        "type": "tailscale",
+        "tag": "dns-tailscale",
+        "endpoint": "ts-in"
+      },
+      {
+        "type": "fakeip",
+        "tag": "dns-fakeip",
+        "inet4_range": "198.19.0.0/16"
       }
-    ]
+    ],
+    "rules": [
+      {
+        "domain_suffix": [
+          "ts.net"
+        ],
+        "server": "dns-tailscale"
+      },
+      {
+        "rule_set": "geosite-cn",
+        "server": "dns-local"
+      },
+      {
+        "query_type": [
+          "A",
+          "AAAA"
+        ],
+        "server": "dns-fakeip"
+      },
+      {
+        "action": "predefined",
+        "rcode": "NOERROR"
+      }
+    ],
+    "final": "dns-local"
   },
+  "http_clients": [
+    {
+      "tag": "proxy-http",
+      "detour": "upstream"
+    }
+  ],
+  "endpoints": [
+    {
+      "type": "tailscale",
+      "tag": "ts-in",
+      "state_directory": {{ joinPath .chezmoi.homeDir .xdg.stateHome "sing-box" "tailscale" | toJson }},
+      "taildrop_directory": {{ joinPath .chezmoi.homeDir .xdg.stateHome "sing-box" "taildrop" | toJson }},
+      "hostname": {{ printf "%s-singbox" .chezmoi.hostname | toJson }},
+      "advertise_tags": [
+        "tag:exit-node"
+      ],
+      "advertise_exit_node": true
+    }
+  ],
   "inbounds": [
     {
-      "type": "http",
-      "tag": "http-in",
+      "type": "mixed",
+      "tag": "mixed-in",
       "listen": {{ .proxy.listen | toJson }},
       "listen_port": {{ .proxy.port }}
     }
@@ -27,15 +80,70 @@
     }
   ],
   "route": {
+    "default_domain_resolver": "dns-local",
+    "default_http_client": "proxy-http",
+    "rule_set": [
+      {
+        "type": "remote",
+        "tag": "geosite-cn",
+        "format": "binary",
+        "url": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geosite/cn.srs",
+        "update_interval": "1d"
+      },
+      {
+        "type": "remote",
+        "tag": "geoip-cn",
+        "format": "binary",
+        "url": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geoip/cn.srs",
+        "update_interval": "1d"
+      }
+    ],
     "rules": [
+      {
+        "action": "sniff"
+      },
+      {
+        "protocol": "dns",
+        "action": "hijack-dns"
+      },
+      {
+        "domain_suffix": [
+          "ts.net"
+        ],
+        "action": "resolve",
+        "server": "dns-tailscale"
+      },
       {
         "ip_is_private": true,
         "outbound": "direct"
       },
       {
-        "ip_cidr": ["100.64.0.0/10"],
+        "ip_cidr": [
+          "100.64.0.0/10",
+          "fd7a:115c:a1e0::/48"
+        ],
+        "outbound": "direct"
+      },
+      {
+        "domain_suffix": [
+          "ts.net"
+        ],
+        "outbound": "direct"
+      },
+      {
+        "rule_set": [
+          "geosite-cn",
+          "geoip-cn"
+        ],
         "outbound": "direct"
       }
     ]
+  },
+  "experimental": {
+    "cache_file": {
+      "enabled": true,
+      "path": {{ joinPath .chezmoi.homeDir .xdg.stateHome "sing-box" "cache.db" | toJson }},
+      "store_fakeip": true
+    }
   }
 }
