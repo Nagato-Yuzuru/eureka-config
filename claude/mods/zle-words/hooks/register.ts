@@ -291,20 +291,44 @@ function loadIsWordChar($: EngineInterface): Promise<IsWordChar> {
   return loadingIsWordChar;
 }
 
+// Relies on engine behavior that the hooks documentation does not describe.
+// The editor changes the draft at once, and the engine paints that change
+// before the `prompt.edit` answer arrives. When the editor result and the zle
+// result differ, the draft flickers. The engine holds the frame for the answer
+// only when the hook is one that paints the draft. A hook becomes one when it
+// calls `$.prompt.paint` with decorations inside a `prompt.edit` dispatch. If
+// an engine update removes this behavior, the flicker comes back, and the
+// edit result stays correct.
+//
+// A `ui.key` hook that writes the result with `$.prompt.fill` does not
+// flicker. But `$.prompt.fill` saves no undo point, so undo cannot get back
+// the killed text.
+let isPainter = false;
+
+async function becomePainter($: EngineInterface): Promise<void> {
+  const box = await $.prompt.read();
+  if (box.text === '') return;
+  const {isPainted} = await $.prompt.paint({
+    text: box.text,
+    decorations: [{start: 0, end: 1}],
+  });
+  if (!isPainted) return;
+  isPainter = true;
+  // Clears the decoration at once, so it never shows.
+  await $.prompt.paint({text: box.text, decorations: []});
+}
+
 export const register: Register = (on) => {
   on('session.start', ($, e, next) => {
     void loadIsWordChar($);
     return next(e);
   });
 
-  on('prompt.edit', {key: WORD_KEYS}, ($, e, next) => {
+  on('prompt.edit', {key: WORD_KEYS}, async ($, e, next) => {
     const widget = e.key && widgetOf(e.key);
     if (!widget) return next(e);
-    if (loadedIsWordChar) {
-      return applyWidget(widget, e.text, e.cursor, loadedIsWordChar);
-    }
-    return loadIsWordChar($).then((isWordChar) =>
-      applyWidget(widget, e.text, e.cursor, isWordChar),
-    );
+    if (!isPainter) await becomePainter($).catch(() => {});
+    const isWordChar = loadedIsWordChar ?? (await loadIsWordChar($));
+    return applyWidget(widget, e.text, e.cursor, isWordChar);
   });
 };
