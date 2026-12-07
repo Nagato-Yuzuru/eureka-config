@@ -1,7 +1,7 @@
 """Schema and domain types for `.chezmoidata/*.toml`.
 
 A package declares where it installs (`on`, optional `env`), how it installs (`via` plus
-its backend block), zsh `completions`, and per-target `overrides` (each replacing the
+its backend block), zsh `completions` and `lazy_completions`, and per-target `overrides` (each replacing the
 backend block or switching `via`). `via = "system"` resolves through `Platform.system`.
 """
 
@@ -385,6 +385,8 @@ def _apply_override(pkg: Package, ov: Override) -> Package:
         common: dict[str, Any] = {"on": pkg.on, "env": pkg.env}
         if pkg.completions:
             common["completions"] = pkg.completions
+        if pkg.lazy_completions:
+            common["lazy_completions"] = pkg.lazy_completions
         match target_via:
             case "system":
                 return SystemPackage(**common, brew=ov.brew or Formula(), dnf=ov.dnf or Rpm())
@@ -422,6 +424,9 @@ class _Package(Strict):
     env: EnvField | None = None  # omitted means every env; string or non-empty list
     # command -> sh command printing its zsh completion; absent means none, {} is a mistake
     completions: Annotated[dict[NonEmpty, NonEmpty], Field(min_length=1)] = {}
+    # the same, for a script that is specific to the tool's version: generated on first use
+    # and kept per binary, so the recipe may depend on nothing but the binary it runs
+    lazy_completions: Annotated[dict[NonEmpty, NonEmpty], Field(min_length=1)] = {}
     overrides: list[Override] = []
 
     @model_validator(mode="after")
@@ -430,6 +435,8 @@ class _Package(Strict):
             allowed = set(self.env)
             if dead := [s.tag for s in self.on if not (allowed & set(OS_ENVS[s.os]))]:
                 raise ValueError(f"env {list(self.env)!r} never matches {dead}")
+        if both := sorted(self.completions.keys() & self.lazy_completions.keys()):
+            raise ValueError(f"lazy_completions.{both[0]}: already in completions")
         if isinstance(self, SystemPackage | MisePackage | UvPackage | UpstreamPackage):
             for i, ov in enumerate(self.overrides):
                 for target in ov.targets():
@@ -463,7 +470,13 @@ class SystemPackage(_Package):
         else:
             spec = self.dnf
             name = self.dnf.name
-        return Resolved(key=key, name=name or key, spec=spec, completions=self.completions)
+        return Resolved(
+            key=key,
+            name=name or key,
+            spec=spec,
+            completions=self.completions,
+            lazy_completions=self.lazy_completions,
+        )
 
 
 class MisePackage(_Package):
@@ -472,7 +485,11 @@ class MisePackage(_Package):
 
     def resolve(self, key: str, system: SystemBackend) -> Resolved:
         return Resolved(
-            key=key, name=self.mise.name or key, spec=self.mise, completions=self.completions
+            key=key,
+            name=self.mise.name or key,
+            spec=self.mise,
+            completions=self.completions,
+            lazy_completions=self.lazy_completions,
         )
 
 
@@ -482,7 +499,11 @@ class UvPackage(_Package):
 
     def resolve(self, key: str, system: SystemBackend) -> Resolved:
         return Resolved(
-            key=key, name=self.uv.name or key, spec=self.uv, completions=self.completions
+            key=key,
+            name=self.uv.name or key,
+            spec=self.uv,
+            completions=self.completions,
+            lazy_completions=self.lazy_completions,
         )
 
 
@@ -492,7 +513,11 @@ class UpstreamPackage(_Package):
 
     def resolve(self, key: str, system: SystemBackend) -> Resolved:
         return Resolved(
-            key=key, name=key, spec=self.upstream.pinned(), completions=self.completions
+            key=key,
+            name=key,
+            spec=self.upstream.pinned(),
+            completions=self.completions,
+            lazy_completions=self.lazy_completions,
         )
 
 
@@ -629,6 +654,7 @@ class Resolved(Strict):
     name: NonEmpty  # name on that backend (the cask's, for a cask)
     spec: Spec
     completions: dict[NonEmpty, NonEmpty]
+    lazy_completions: dict[NonEmpty, NonEmpty]
 
     @property
     def install_identity(self) -> tuple[str, str]:

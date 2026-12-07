@@ -19,6 +19,11 @@
 # file, nothing more. `mise run audit-completions` shows who provides what.
 set -uo pipefail
 
+# `lazy_completions` generate on first use (~/.config/zsh/lazy-completions.zsh); every
+# run fills in the ones this machine's binaries still lack, so the first Tab finds them.
+lazy=0
+zsh "$HOME/.config/zsh/lazy-completions.zsh" warm || lazy=1
+
 # only[*]: the commands to (re)generate; empty means all of them.
 only=()
 if [[ ${1:-} == --changed ]]; then
@@ -36,7 +41,7 @@ if [[ ${1:-} == --changed ]]; then
     done <<'TOOLMAP'
 {{ (index .rendered .machine).mise_completions -}}
 TOOLMAP
-    ((${#only[@]})) || exit 0
+    ((${#only[@]})) || exit "$lazy"
 elif (($#)); then
     only=("$@")
 fi
@@ -102,3 +107,4 @@ if ((${#failed[@]})); then
     echo "refresh-completions: ${#failed[@]} recipe(s) failed: ${failed[*]}" >&2
     exit 1
 fi
+[[ $lazy == 0 ]]

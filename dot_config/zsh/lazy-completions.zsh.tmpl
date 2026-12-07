@@ -1,0 +1,112 @@
+# Completions for tools whose script is specific to a version (`lazy_completions` in
+# .chezmoidata/packages.toml): generated on first use, kept compiled on disk per binary,
+# and followed as the binary a command resolves to changes.
+#   source lazy-completions.zsh      after compinit: takes the commands nothing else completes
+#   zsh lazy-completions.zsh warm    generates for the binaries on PATH now
+#   zsh lazy-completions.zsh sweep   removes entries whose binary is gone or was replaced
+zmodload -F zsh/stat b:zstat
+zmodload -F zsh/files b:zf_mkdir b:zf_mv b:zf_rm b:zf_rmdir
+typeset -g _lazy_dir=${XDG_CACHE_HOME:-$HOME/.cache}/zsh/lazy-completions
+typeset -gA _lazy_key _lazy_fn _lazy_defs
+# command -> sh command printing its zsh completion
+typeset -gA _lazy_recipe=(
+{{ (index .rendered .machine).lazy_completions -}}
+)
+
+# An entry is $_lazy_dir/<cmd>/<mtime>@<zsh version>@<recipe>@<real path, / as %>: everything
+# its content depends on, so it is never rewritten and is stale exactly when its binary is.
+_lazy_entry() { # <cmd> <recipe> -> REPLY: the entry for the binary <cmd> resolves to now
+    local bin=$commands[$1] tag=${2//[^[:alnum:]]/_}
+    local -a st
+    [[ $bin == /* ]] && zstat -A st +mtime -- ${bin:A} 2>/dev/null || return 1
+    REPLY=$_lazy_dir/$1/$st[1]@$ZSH_VERSION@${tag[1,60]}@${${bin:A}//\//%}
+}
+
+_lazy_generate() { # <recipe> <file>: writes the script and its compiled form, or nothing
+    local tmp=$_lazy_dir/.tmp.$$ first
+    zf_mkdir -p ${2:h} 2>/dev/null || return 1
+    if (eval "$1") >$tmp 2>/dev/null </dev/null && IFS= read -r first <$tmp && [[ $first == '#compdef'* ]]; then
+        # compiled under its final name: a .zwc is looked up by the name it was compiled as
+        zf_mv -f $tmp $2 && zcompile $2
+    else
+        zf_rm -f $tmp
+        return 1
+    fi
+}
+
+_lazy_sweep() {
+    setopt local_options extended_glob
+    local f rest
+    local -a st
+    for f in $_lazy_dir/*/*~*.zwc(N.); do
+        rest=${f:t}
+        [[ ${${rest#*@}%%@*} == $ZSH_VERSION ]] &&
+            zstat -A st +mtime -- ${${rest#*@*@*@}//\%//} 2>/dev/null && [[ $st[1] == ${rest%%@*} ]] ||
+            zf_rm -f $f $f.zwc
+    done
+    # what a killed generation left, and the tools with no entry any more
+    local -a tmp=($_lazy_dir/.tmp.*(N.mh+1)) empty=($_lazy_dir/*(N/^F))
+    (( $#tmp )) && zf_rm -f $tmp
+    (( $#empty )) && zf_rmdir $empty
+    return 0
+}
+
+_lazy_complete() {
+    setopt local_options extended_glob
+    local cmd=$service gen=$_lazy_recipe[$service] REPLY
+    _lazy_entry $cmd $gen || return 1
+    if [[ $REPLY != ${_lazy_key[$cmd]-} ]]; then
+        local file=$REPLY src ret
+        local -a other
+        if [[ ! -s $file ]]; then
+            if _lazy_generate $gen $file; then
+                _lazy_sweep
+            elif other=($_lazy_dir/$cmd/*~*.zwc(N.om[1])) && (( $#other )); then
+                file=$other[1]  # this binary's recipe fails: another version's is close
+            elif [[ ! -w ${file:h} ]] && src=$(eval "$gen" 2>/dev/null </dev/null) && [[ $src == '#compdef'* ]]; then
+                :  # nowhere to keep it: this shell uses it as generated
+            else
+                _message -r "no completion for $cmd: \`$gen\` did not print one"
+                return 1
+            fi
+        fi
+        # generators guard their helpers with "define unless defined": drop the last load's first
+        unfunction -- ${=_lazy_defs[$cmd]-} 2>/dev/null
+        local -a before=(${(k)functions})
+        if [[ -n $src ]]; then eval $src; else source $file; fi
+        ret=$?
+        local -a after=(${(k)functions})
+        _lazy_defs[$cmd]=${after:|before}
+        _lazy_key[$cmd]=$REPLY
+        if [[ $_comps[$cmd] == _lazy_complete ]]; then
+            _lazy_fn[$cmd]=_$cmd  # the script completed as it was sourced
+            return ret
+        fi
+        _lazy_fn[$cmd]=$_comps[$cmd]
+        _comps[$cmd]=_lazy_complete
+    fi
+    $_lazy_fn[$cmd] "$@"
+}
+
+if (( $+functions[compdef] )); then
+    # a completion something ships, found on fpath by compinit, keeps the command
+    for cmd in ${(k)_lazy_recipe}; do
+        (( $+_comps[$cmd] )) || compdef _lazy_complete $cmd
+    done
+    unset cmd
+elif [[ $ZSH_EVAL_CONTEXT == toplevel ]]; then
+    case ${1-} in
+        warm)
+            failed=0
+            for cmd recipe in ${(kv)_lazy_recipe}; do
+                _lazy_entry $cmd $recipe || continue  # not installed here
+                [[ -s $REPLY ]] || _lazy_generate $recipe $REPLY && continue
+                print -ru2 -- "FAIL  _$cmd: $recipe"
+                failed=1
+            done
+            _lazy_sweep
+            exit $failed ;;
+        sweep) _lazy_sweep ;;
+        *) print -ru2 -- "usage: $0 warm|sweep"; exit 2 ;;
+    esac
+fi

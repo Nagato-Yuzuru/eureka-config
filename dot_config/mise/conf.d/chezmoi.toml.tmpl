@@ -35,3 +35,4 @@ credential_command = "gh auth token"
 # (usually none — the task exits in milliseconds). "[]" = nothing was installed.
 # -C: recipes run against the global toolset, not the calling project's pins.
 postinstall = '[ "$MISE_INSTALLED_TOOLS" = "[]" ] || mise -C "$HOME" run refresh-completions --changed'
+postuninstall = 'zsh "$HOME/.config/zsh/lazy-completions.zsh" sweep'

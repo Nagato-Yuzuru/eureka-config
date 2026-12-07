@@ -77,6 +77,8 @@ unset zcompdump zcompdump_stale
 
 autoload bashcompinit && bashcompinit
 
+source "${XDG_CONFIG_HOME}/zsh/lazy-completions.zsh"
+
 # MISE — after compinit: mise's hook registers tool completions and, finding no compdef,
 # runs its own `compinit -i` against the bare fpath, writing a .zcompdump that the
 # `compinit -C` above then trusts for a day.

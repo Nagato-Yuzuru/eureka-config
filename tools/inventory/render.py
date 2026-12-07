@@ -4,12 +4,14 @@
 Every artifact is one line per package in key order, in the exact syntax the
 consumer reads: Brewfile lines, dnf names and repos, mise `[tools]` entries,
 `uv tool install` specs, upstream installer and update commands, `<command> <recipe>` for
-refresh-completions and `<mise tool> <command>...` for its --changed filter.
+refresh-completions, `<mise tool> <command>...` for its --changed filter, and zsh
+`<command> <recipe>` words for lazy-completions.zsh.
 """
 
 from __future__ import annotations
 
 import json
+import shlex
 from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
 from typing import Any
@@ -120,6 +122,15 @@ def mise_completions(rs: Iterable[Resolved]) -> list[str]:
     ]
 
 
+def lazy_completions(rs: Iterable[Resolved]) -> list[str]:
+    """Key and value of a zsh associative array, each quoted as one word."""
+    return [
+        f"{shlex.quote(cmd)} {shlex.quote(recipe)}"
+        for r in rs
+        for cmd, recipe in sorted(r.lazy_completions.items())
+    ]
+
+
 ARTIFACTS: dict[str, Callable[[Iterable[Resolved]], list[str]]] = {
     "brewfile": brewfile,
     "dnf_list": dnf_list,
@@ -130,6 +141,7 @@ ARTIFACTS: dict[str, Callable[[Iterable[Resolved]], list[str]]] = {
     "upstream_updates": upstream_updates,
     "completions": completions,
     "mise_completions": mise_completions,
+    "lazy_completions": lazy_completions,
 }
 
 
