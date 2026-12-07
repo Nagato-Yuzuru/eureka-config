@@ -52,3 +52,7 @@ Package manager is `pnpm` — never `npm`/`npx`. (A PreToolUse hook also blocks 
 ## Subagents — Model Routing
 
 Delegation criteria and the routing table live in the `engineering` index. **Always set the model explicitly** — the Agent tool's `model` param, and `opts.model` on every Workflow `agent()` call; both otherwise silently inherit the main-loop model.
+
+## Memory
+
+**Memory holds standing facts: ones that finishing the current task leaves true.** Before saving, name what would make it false. "The task finishing" or "the machine changing" means it is task state: it stays in the conversation, and what a lookup can answer stays a lookup.
