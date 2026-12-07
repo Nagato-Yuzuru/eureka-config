@@ -1,14 +1,15 @@
-# Claude Code mods
+# Claude Code plugins
 
-Mods are Claude Code plugins whose behaviour is a TypeScript hooks module. This
-folder holds ours, laid out like the [`mods/` folder of the Claude Code
-repository](https://github.com/anthropics/claude-code/tree/main/mods), and the
-local plain plugins that share their marketplace and checks.
+This folder holds local plain plugins and their marketplace, `local-mods`.
 
-| Mod                                                      | What it does                                                                                                                                                  |
-| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`cockpit`](https://github.com/Nagato-Yuzuru/cc-cockpit) | Interface additions, such as a context window meter above the prompt. Lives in its own repo; Claude Code installs it from GitHub and tracks its latest commit |
-| [`zle-words`](zle-words)                                 | zsh's word widgets in the prompt box: `ctrl+w`, `alt+backspace`, `alt+b/f/d`, word boundaries from `$WORDCHARS`, CJK and Thai split by dictionary             |
+Our mods (Claude Code plugins whose behaviour is a TypeScript hooks module)
+live in their own repository,
+[cc-cockpit](https://github.com/Nagato-Yuzuru/cc-cockpit), a marketplace with
+its own toolchain and CI: `cockpit` (interface additions, such as a context
+window meter above the prompt) and `word-keys` (zsh's word keys in the prompt
+box, with CJK and Thai split by dictionary).
+`claude-managed.d/local-mods.json.tmpl` registers that marketplace too. Claude
+Code installs its plugins from GitHub and tracks its latest commit.
 
 | Plugin                   | What it does                                                                                                        |
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------- |
@@ -55,73 +56,41 @@ installing anything.
 
 ```
 claude/mods/                          repo-only (.chezmoiignore: claude/)
-├── .claude-plugin/marketplace.json   the "local-mods" marketplace: lists every mod
-├── package.json, .oxlintrc.json, …   toolchain shared by all mods
-└── <mod>/                            a plain plugin
-    ├── .claude-plugin/plugin.json
-    ├── hooks/{hooks.json, register.ts}
-    ├── tests/*.test.ts
-    └── tsconfig.json                 extends the generated .claude-plugin/types/
+├── .claude-plugin/marketplace.json   the "local-mods" marketplace: lists every plugin
+└── <plugin>/                         a plain plugin
+    └── .claude-plugin/plugin.json
 
 dot_claude/symlink_mods.tmpl          ~/.claude/mods -> this folder
-claude-managed.d/local-mods.json.tmpl registers ~/.claude/mods, enables each mod
+claude-managed.d/local-mods.json.tmpl registers ~/.claude/mods and cc-cockpit, enables each plugin
 ```
 
-Claude Code reads the mods in place through the link: there is no copy to keep
-in sync, and an edit here is what the next session loads.
+Claude Code reads the plugins in place through the link: there is no copy to
+keep in sync, and an edit here is what the next session loads.
 
-## Change a mod
+## Change or add a plugin
 
-1. Start a session with the mod loaded from its folder, so every save hot-reloads it:
+1. Start a session with the plugin loaded from its folder:
 
    ```sh
-   claude --plugin-dir ~/.claude/mods/<mod>
+   claude --plugin-dir ~/.claude/mods/<plugin>
    ```
 
    This copy replaces the installed one for that session.
 
-2. Edit `hooks/` and `tests/`.
-3. Run the checks (below) until they pass.
-4. Other sessions pick the change up on `/reload-plugins` or at their next start.
+2. Check the marketplace and the plugin:
 
-## Checks
+   ```sh
+   claude plugin validate ~/.claude/mods
+   claude plugin validate ~/.claude/mods/<plugin>
+   ```
 
-```sh
-cd ~/.local/share/chezmoi/claude/mods
-pnpm install   # once
-pnpm check     # gen-types, oxfmt, oxlint, tsc, validate, test
-```
+3. For a new plugin, add it to `.claude-plugin/marketplace.json` and to
+   `enabledPlugins` in `claude-managed.d/local-mods.json.tmpl` as
+   `<plugin>@local-mods`, then `chezmoi apply ~/.claude/settings.json`.
 
-`.pre-commit-config.yaml` here makes this folder a prek workspace project, so a
-commit runs `pnpm check` too, on top of the repo root's checks.
-
-| Script           | What it does                                                                                                                                                                                                                                                                                                                                                                                                           |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm gen-types` | Has the installed Claude Code load each mod once (`claude -p --plugin-dir <mod> /exit`, no model call), which writes `<mod>/.claude-plugin/types/`. Print mode writes them only for a mod under development; `CLAUDE_CODE_PLUGIN_DIR_WATCH=1` marks it so, an undocumented switch that a Claude Code release may drop. The types match the installed version and are not committed; rerun after upgrading Claude Code. |
-| `pnpm fmt`       | Formats in place.                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `pnpm typecheck` | `tsc` per mod, against the generated types.                                                                                                                                                                                                                                                                                                                                                                            |
-| `pnpm validate`  | `claude plugin validate` on the marketplace and each mod: manifests, and the static analysis Claude Code runs before loading a hooks module.                                                                                                                                                                                                                                                                           |
-| `pnpm test`      | `claude plugin test` per mod: runs `tests/` against Claude Code's own host, no session or network.                                                                                                                                                                                                                                                                                                                     |
-
-## Debug a mod that does nothing
-
-1. `claude plugin validate ~/.claude/mods/<mod>`: the events it hooks and anything Claude Code would refuse.
-2. In a session started with `--plugin-dir`, the transcript shows a dim line naming the mod when a hook throws, overruns its budget (`prompt.edit` has 50 ms), or the module fails to load.
-3. `/plugin`: is `<mod>@local-mods` listed and enabled?
-4. `claude --debug`: the log under `~/.claude/debug/` has a line for every refused or skipped hook.
-
-## Add a mod
-
-1. Create `<mod>/` with `.claude-plugin/plugin.json`, `hooks/hooks.json`, `hooks/register.ts`,
-   `tests/`, and a `tsconfig.json` containing
-   `{ "extends": "./.claude-plugin/types/tsconfig.json" }`.
-2. Add it to `.claude-plugin/marketplace.json` and to `enabledPlugins` in
-   `claude-managed.d/local-mods.json.tmpl` as `<mod>@local-mods`.
-3. `pnpm check`, then `chezmoi apply ~/.claude/settings.json`.
+A new mod with a hooks module goes to cc-cockpit, not here.
 
 ## References
 
 - [Create a mod](https://code.claude.com/docs/en/plugins/mods/create.md)
-- [Test a mod](https://code.claude.com/docs/en/plugins/mods/test.md)
-- [Troubleshoot a mod](https://code.claude.com/docs/en/plugins/mods/troubleshoot.md)
 - [Mods reference](https://code.claude.com/docs/en/plugins/mods/reference.md)

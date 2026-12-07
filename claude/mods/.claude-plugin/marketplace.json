@@ -2,12 +2,7 @@
   "name": "local-mods",
   "owner": {"name": "Nagato Yuzuru"},
   "plugins": [
-    {"name": "zle-words", "source": "./zle-words"},
     {"name": "jbcontext", "source": "./jbcontext"},
-    {"name": "ty-lsp", "source": "./ty-lsp"},
-    {
-      "name": "cockpit",
-      "source": {"source": "github", "repo": "Nagato-Yuzuru/cc-cockpit"}
-    }
+    {"name": "ty-lsp", "source": "./ty-lsp"}
   ]
 }

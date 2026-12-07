@@ -1,7 +1,0 @@
-{
-  "$schema": "./node_modules/oxfmt/configuration_schema.json",
-  "printWidth": 80,
-  "singleQuote": true,
-  "bracketSpacing": false,
-  "ignorePatterns": ["*/.claude-plugin/types/**", "jbcontext/skills/**"]
-}

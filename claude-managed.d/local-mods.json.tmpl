@@ -1,12 +1,16 @@
 {{- /* Mods in claude/mods/, linked to ~/.claude/mods, registered as a directory marketplace.
-     cockpit is listed there with a github source; autoUpdate pulls its new commits. */ -}}
+     cockpit and word-keys come from the cc-cockpit marketplace on GitHub; autoUpdate pulls its new commits. */ -}}
 {
   "enabledPlugins": {
-    "zle-words@local-mods": true,
-    "cockpit@local-mods": true,
+    "cockpit@cc-cockpit": true,
+    "word-keys@cc-cockpit": true,
     "ty-lsp@local-mods": true
   },
   "extraKnownMarketplaces": {
+    "cc-cockpit": {
+      "autoUpdate": true,
+      "source": {"source": "github", "repo": "Nagato-Yuzuru/cc-cockpit"}
+    },
     "local-mods": {
       "autoUpdate": true,
       "source": {
