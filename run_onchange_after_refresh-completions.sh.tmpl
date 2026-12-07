@@ -2,7 +2,7 @@
 # Regenerates the zsh completions when this machine's recipe list changes:
 # chezmoi re-runs this whenever the rendered content changes, and the list at the
 # bottom is rendered in for exactly that. The other cause of a stale set — a tool
-# binary changing — is mise's postinstall hook's (~/.config/mise/config.toml).
+# binary changing — is mise's postinstall hook's (~/.config/mise/conf.d/chezmoi.toml).
 #
 # The generated set is a cache that fpath falls back past, so nothing here may fail
 # the apply: without mise (the install script skipped, non-Fedora Linux, a Mac with
