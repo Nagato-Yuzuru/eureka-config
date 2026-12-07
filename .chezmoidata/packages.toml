@@ -20,6 +20,9 @@
 #                 binary, so it follows a project's pin and a self-update. The recipe may
 #                 depend on nothing but the binary it runs; one that only asks the
 #                 binary at Tab time (cobra, clap's COMPLETE=) belongs in `completions`.
+#                 To tell them apart, run the recipe and read the output: a few KB that
+#                 call the binary back (`__complete`, `COMPLETE=`) ask at Tab time; tens
+#                 of KB or more that spell out the subcommands are a list.
 #
 # packages.local.toml (gitignored, beside this file) layers machine-local entries:
 # matching keys replace this file's entry whole; new keys are added.
