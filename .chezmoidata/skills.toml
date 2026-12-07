@@ -1,0 +1,21 @@
+#:schema ../.schema/skills.json
+# Agent skills installed as upstream wrote them, for every agent that reads ~/.agents/skills
+# or ~/.claude/skills. `uv run render` compiles them (with the `skills` of packages.toml)
+# into mise's `[skills]` table (dot_config/mise/conf.d/chezmoi.toml.tmpl); mise fetches each
+# one and links it into both directories.
+#
+# A skill that comes with a tool is declared on the tool: `skills` in packages.toml, the
+# same entry without `on`/`env`, and it goes wherever the package goes. A group here is for
+# skills that belong to no package.
+#
+#   on / env   as in packages.toml: os or os/arch tags, optional env.
+#   repo       GitHub owner/repo.
+#   ref        optional branch, tag or commit; absent follows the default branch, held back
+#              by mise's minimum_release_age like any tool.
+#   paths      directories of the repo that each hold a SKILL.md. The skill takes its
+#              directory's name, and a name installs once per machine.
+#
+# Not here: a skill we change (a fork: tools/vendor/), a skill this repo wrote
+# (dot_agents/skills), a skill an application installs itself (rex, peon-ping), and the
+# skills a mise packslip tool ships, which mise links unasked.
+[skills]

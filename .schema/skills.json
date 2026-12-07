@@ -1,0 +1,96 @@
+{
+  "$defs": {
+    "SkillGroup": {
+      "additionalProperties": false,
+      "description": "A `skills.toml` entry: a source that belongs to no package, so it says where it goes.",
+      "properties": {
+        "env": {
+          "anyOf": [
+            {
+              "enum": [
+                "native",
+                "orbstack"
+              ],
+              "type": "string"
+            },
+            {
+              "items": {
+                "enum": [
+                  "native",
+                  "orbstack"
+                ],
+                "type": "string"
+              },
+              "minItems": 1,
+              "type": "array"
+            }
+          ],
+          "default": null,
+          "description": "runtime environment(s): native, orbstack, or a non-empty list",
+          "title": "Env"
+        },
+        "on": {
+          "items": {
+            "description": "a machine tag: an OS, or os/arch",
+            "enum": [
+              "darwin",
+              "linux",
+              "darwin/arm64",
+              "darwin/amd64",
+              "linux/arm64",
+              "linux/amd64"
+            ],
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "On",
+          "type": "array"
+        },
+        "paths": {
+          "items": {
+            "pattern": "^[^/]+(/[^/]+)*$",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Paths",
+          "type": "array"
+        },
+        "ref": {
+          "default": null,
+          "minLength": 1,
+          "title": "Ref",
+          "type": "string"
+        },
+        "repo": {
+          "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$",
+          "title": "Repo",
+          "type": "string"
+        }
+      },
+      "required": [
+        "repo",
+        "paths",
+        "on"
+      ],
+      "title": "SkillGroup",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "skills": {
+      "additionalProperties": {
+        "$ref": "#/$defs/SkillGroup"
+      },
+      "default": {},
+      "propertyNames": {
+        "minLength": 1
+      },
+      "title": "Skills",
+      "type": "object"
+    }
+  },
+  "title": "SkillsDoc",
+  "type": "object"
+}

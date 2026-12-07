@@ -1,6 +1,7 @@
 # Weekly watch of upstreams our files were forked from but no longer track line by line: the
 # principle-* skills and a few others came from cursor/plugins' pstack; Air Context's agent harness (instructions,
-# hooks, subagents, MCP, the skills we do not vendor) is reviewed rather than adopted. The
+# hooks, subagents, MCP, the skills we do not vendor) is reviewed rather than adopted; find-skills
+# started as the skills CLI's own skill and is now ours. The
 # reviewed point lives in each entry's issues (contract in tools/upstream-watch.sh); closing the
 # issue a run opens marks its head reviewed. An entry's first run needs a closed issue with its
 # label carrying a `<!-- upstream-watch head=<sha> -->` marker.
@@ -40,6 +41,12 @@ jobs:
               :!instructions/codex :!agents/codex
             label: upstream-watch:jbcontext
             track: releases
+          # Ours keeps only the search half and installs through the dotfiles or the repository's
+          # own mechanism, so upstream is read for new CLI commands and advice, never copied.
+          - upstream: vercel-labs/skills
+            pathspec: skills/find-skills
+            label: upstream-watch:find-skills
+            track: head
     concurrency:
       group: upstream-watch-${{ matrix.label }}
     env:

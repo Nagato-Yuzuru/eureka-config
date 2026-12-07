@@ -1,11 +1,13 @@
-"""The per-machine artifacts, as text, from a machine's `Resolved` list — and the
-`.chezmoidata.json` file that feeds them into chezmoi (`uv run render`).
+"""The per-machine artifacts, as text, from a machine's `Resolved` list and its
+`ResolvedSkill` list — and the `.chezmoidata.json` file that feeds them into chezmoi
+(`uv run render`).
 
 Every artifact is one line per package in key order, in the exact syntax the
 consumer reads: Brewfile lines, dnf names and repos, mise `[tools]` entries,
 `uv tool install` specs, upstream installer and update commands, `<command> <recipe>` for
 refresh-completions, `<mise tool> <command>...` for its --changed filter, and zsh
-`<command> <recipe>` words for lazy-completions.zsh.
+`<command> <recipe>` words for lazy-completions.zsh. The skills render to one artifact of
+their own, mise `[skills]` entries.
 """
 
 from __future__ import annotations
@@ -25,6 +27,7 @@ from inventory.model import (
     Mise,
     RepofileRpm,
     Resolved,
+    ResolvedSkill,
     Rpm,
     Upstream,
     Uv,
@@ -145,13 +148,34 @@ ARTIFACTS: dict[str, Callable[[Iterable[Resolved]], list[str]]] = {
 }
 
 
+def mise_skills(skills: Iterable[ResolvedSkill]) -> list[str]:
+    """Entries of mise's `[skills]` table, which fetches each from GitHub and links it into
+    the agents' skill directories."""
+    out = []
+    for s in skills:
+        fields = [f"source = {json.dumps(f'github:{s.repo}')}", f"path = {json.dumps(s.path)}"]
+        if s.ref:
+            fields.append(f"ref = {json.dumps(s.ref)}")
+        out.append(f"{json.dumps(s.name)} = {{ {', '.join(fields)} }}")
+    return out
+
+
+SKILLS_ARTIFACT = "mise_skills"
+
+
 def render(name: str, rs: Iterable[Resolved]) -> str:
     return "".join(f"{line}\n" for line in ARTIFACTS[name](rs))
 
 
+def render_skills(skills: Iterable[ResolvedSkill]) -> str:
+    return "".join(f"{line}\n" for line in mise_skills(skills))
+
+
 def render_machine(inv: Inventory, machine_id: str) -> dict[str, str]:
     rs = inv.resolved(machine_id)
-    return {name: render(name, rs) for name in ARTIFACTS}
+    return {name: render(name, rs) for name in ARTIFACTS} | {
+        SKILLS_ARTIFACT: render_skills(inv.skills(machine_id))
+    }
 
 
 def render_data(inv: Inventory) -> str:
