@@ -26,9 +26,9 @@ jobs:
         include:
           - upstream: cursor/plugins
             pathspec: >-
-              pstack/skills/principle-*/SKILL.md pstack/skills/blast-radius
+              pstack/skills/principle-*/SKILL.md pstack/skills/blast-radius pstack/skills/how
               pstack/skills/create-verification-skill pstack/skills/in-your-own-words
-              pstack/skills/maintain-verification-skill pstack/skills/sharpen
+              pstack/skills/maintain-verification-skill pstack/skills/sharpen pstack/skills/why
             label: upstream-watch
             track: head
           # Released with the CLI, so reviewed per release tag. context-search is vendored by
