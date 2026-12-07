@@ -1,6 +1,6 @@
-# Completions for tools whose script is specific to a version (`lazy_completions` in
-# .chezmoidata/packages.toml): generated on first use, kept compiled on disk per binary,
-# and followed as the binary a command resolves to changes.
+# Completions declared on packages (`completions` in .chezmoidata/packages.toml) where no
+# package manager ships one: generated on first use, kept compiled on disk per binary, and
+# followed as the binary a command resolves to changes.
 #   source lazy-completions.zsh      after compinit: takes the commands nothing else completes
 #   zsh lazy-completions.zsh warm    generates for the binaries on PATH now
 #   zsh lazy-completions.zsh sweep   removes entries whose binary is gone or was replaced
@@ -10,7 +10,7 @@ typeset -g _lazy_dir=${XDG_CACHE_HOME:-$HOME/.cache}/zsh/lazy-completions
 typeset -gA _lazy_key _lazy_fn _lazy_defs
 # command -> sh command printing its zsh completion
 typeset -gA _lazy_recipe=(
-{{ (index .rendered .machine).lazy_completions -}}
+{{ (index .rendered .machine).completions -}}
 )
 
 # An entry is $_lazy_dir/<cmd>/<mtime>@<zsh version>@<recipe>@<real path, / as %>: everything

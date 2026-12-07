@@ -7,11 +7,10 @@
 #   2. mise tools: every command mise puts on PATH and who completes it
 #   3. uv tools: every entry point of each declared tool and who completes it
 #   4. recipes: who provides each recipe command's completer — anything but
-#      "generated" means the recipe is redundant on this machine (harmless)
+#      "lazy" means the recipe is redundant on this machine (harmless)
 emulate -L zsh
 setopt extended_glob null_glob pipe_fail
 
-generated="${XDG_CACHE_HOME:?set by ~/.zshenv}/{{ .zsh.generatedCompletions }}"
 handdropped="${XDG_DATA_HOME:?set by ~/.zshenv}/zsh/site-functions"
 
 # A fresh terminal (login + interactive shell) is the truth of what completes; ask
@@ -44,10 +43,13 @@ first_n() {
 report() {
     local func=${comps[$2]} d
     [[ -n $func ]] || { row "$1" "-" "(nothing completes $2)"; return; }
+    if [[ $func == _lazy_complete ]]; then
+        row "$1" lazy "~/.config/zsh/lazy-completions.zsh"
+        return
+    fi
     for d in "${ifpath[@]}"; do
         [[ -f $d/$func ]] || continue
         case $d in
-        "$generated") row "$1" generated "$d/$func" ;;
         "$handdropped") row "$1" hand-dropped "$d/$func" ;;
         */zsh-completions/*) row "$1" zsh-completions "$d/$func" ;;
         /usr/share/zsh/site-functions | /usr/local/share/zsh/site-functions) row "$1" system "$d/$func" ;;
@@ -150,14 +152,14 @@ UVTOOLS
 # --- 4. recipes ---------------------------------------------------------------------------
 print
 print "== recipes (packages.toml completions): who provides each command's completer =="
-print "   generated = this recipe is what completes here; anything else = redundant here"
-while read -r cmd rest; do
-    [[ -n $cmd ]] || continue
+print "   lazy = this recipe is what completes here; anything else = redundant here"
+typeset -A recipes=(
+{{ (index .rendered .machine).completions -}}
+)
+for cmd in "${(@ko)recipes}"; do
     if command -v "$cmd" >/dev/null 2>&1; then
         report "$cmd" "$cmd"
     else
         row "$cmd" "-" "($cmd not installed)"
     fi
-done <<'RECIPES'
-{{ (index .rendered .machine).completions -}}
-RECIPES
+done

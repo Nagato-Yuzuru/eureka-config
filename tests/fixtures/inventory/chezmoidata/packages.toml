@@ -9,41 +9,41 @@
 # --- on every machine ---------------------------------------------------------------------
 common = { on = ["darwin", "linux"], dnf = { copr = "synth/common" } }
 kit = { on = ["darwin", "linux"], via = "mise", mise = { version = "stable", components = ["kit-src", "kit-doc"] }, completions = { kitc = "kitc completions zsh", kitd = "kitd completions zsh" }, skills = [{ repo = "synth/kit", paths = ["skills/kit-use", "skills/kit-debug"] }, { repo = "synth/extras", ref = "v1", paths = ["kit-extra"] }] }
-pyshared = { on = ["darwin", "linux"], via = "uv", uv = { name = "py-shared", version = "2.0" }, lazy_completions = { pyshared = "pyshared completions zsh" } }
+pyshared = { on = ["darwin", "linux"], via = "uv", uv = { name = "py-shared", version = "2.0" }, completions = { pyshared = "pyshared completions zsh" } }
 bootshared = { on = ["darwin", "linux"], via = "upstream", upstream = { command = "curl -fsSL https://example.invalid/shared.sh | sh", creates = "$HOME/.local/bin/shared", update = "shared self-update" } }
 
 # --- darwin/arm64 only --------------------------------------------------------------------
 sys-darwin-arm64 = { on = ["darwin/arm64"], brew = { name = "synth/tap/formula-arm64" } }
 tool-darwin-arm64 = { on = ["darwin/arm64"], via = "mise", mise = { name = "npm:tool-darwin-arm64", version = "1", minimum_release_age = "1d" }, completions = { cmd-darwin-arm64 = "cmd-darwin-arm64 completion zsh" }, skills = [{ repo = "synth/tool-darwin-arm64", paths = ["skills/skill-darwin-arm64"] }] }
 py-darwin-arm64 = { on = ["darwin/arm64"], via = "uv" }
-boot-darwin-arm64 = { on = ["darwin/arm64"], via = "upstream", upstream = { command = "curl -fsSL https://example.invalid/darwin-arm64.sh | sh", creates = "$HOME/.local/bin/darwin-arm64", update = "darwin-arm64 self-update" }, lazy_completions = { lazy-darwin-arm64 = "lazy-darwin-arm64 completions zsh" } }
+boot-darwin-arm64 = { on = ["darwin/arm64"], via = "upstream", upstream = { command = "curl -fsSL https://example.invalid/darwin-arm64.sh | sh", creates = "$HOME/.local/bin/darwin-arm64", update = "darwin-arm64 self-update" }, completions = { lazy-darwin-arm64 = "lazy-darwin-arm64 completions zsh" } }
 
 # --- darwin/amd64 only --------------------------------------------------------------------
 sys-darwin-amd64 = { on = ["darwin/amd64"], brew = { cask = "cask-amd64" } }
 tool-darwin-amd64 = { on = ["darwin/amd64"], via = "mise", mise = { version = "2" }, completions = { cmd-darwin-amd64 = "cmd-darwin-amd64 completion zsh" }, skills = [{ repo = "synth/tool-darwin-amd64", paths = ["skills/skill-darwin-amd64"] }] }
 py-darwin-amd64 = { on = ["darwin/amd64"], via = "uv", uv = { version = "0.1" } }
-boot-darwin-amd64 = { on = ["darwin/amd64"], via = "upstream", upstream = { command = "curl -fsSL https://example.invalid/darwin-amd64.sh | sh", creates = "$HOME/.local/bin/darwin-amd64", update = "darwin-amd64 self-update" }, lazy_completions = { lazy-darwin-amd64 = "lazy-darwin-amd64 completions zsh" } }
+boot-darwin-amd64 = { on = ["darwin/amd64"], via = "upstream", upstream = { command = "curl -fsSL https://example.invalid/darwin-amd64.sh | sh", creates = "$HOME/.local/bin/darwin-amd64", update = "darwin-amd64 self-update" }, completions = { lazy-darwin-amd64 = "lazy-darwin-amd64 completions zsh" } }
 
 # --- linux/arm64 only ---------------------------------------------------------------------
 sys-linux-arm64 = { on = ["linux/arm64"], dnf = { name = "rpm-linux-arm64", copr = "synth/arm64" } }
 tool-linux-arm64 = { on = ["linux/arm64"], via = "mise", mise = { version = "3" }, completions = { cmd-linux-arm64 = "cmd-linux-arm64 completion zsh" }, skills = [{ repo = "synth/tool-linux-arm64", paths = ["skills/skill-linux-arm64"] }] }
 py-linux-arm64 = { on = ["linux/arm64"], via = "uv" }
-boot-linux-arm64 = { on = ["linux/arm64"], via = "upstream", upstream = { command = "curl -fsSL https://example.invalid/linux-arm64.sh | sh", creates = "$HOME/.local/bin/linux-arm64", update = "linux-arm64 self-update" }, lazy_completions = { lazy-linux-arm64 = "lazy-linux-arm64 completions zsh" } }
+boot-linux-arm64 = { on = ["linux/arm64"], via = "upstream", upstream = { command = "curl -fsSL https://example.invalid/linux-arm64.sh | sh", creates = "$HOME/.local/bin/linux-arm64", update = "linux-arm64 self-update" }, completions = { lazy-linux-arm64 = "lazy-linux-arm64 completions zsh" } }
 
 # --- linux/amd64 only ---------------------------------------------------------------------
 sys-linux-amd64 = { on = ["linux/amd64"], dnf = { repofile = "https://example.invalid/amd64.repo" } }
 tool-linux-amd64 = { on = ["linux/amd64"], via = "mise", mise = { version = "4" }, completions = { cmd-linux-amd64 = "cmd-linux-amd64 completion zsh" }, skills = [{ repo = "synth/tool-linux-amd64", paths = ["skills/skill-linux-amd64"] }] }
 py-linux-amd64 = { on = ["linux/amd64"], via = "uv" }
-boot-linux-amd64 = { on = ["linux/amd64"], via = "upstream", upstream = { command = "curl -fsSL https://example.invalid/linux-amd64.sh | sh", creates = "$HOME/.local/bin/linux-amd64", update = "linux-amd64 self-update" }, lazy_completions = { lazy-linux-amd64 = "lazy-linux-amd64 completions zsh" } }
+boot-linux-amd64 = { on = ["linux/amd64"], via = "upstream", upstream = { command = "curl -fsSL https://example.invalid/linux-amd64.sh | sh", creates = "$HOME/.local/bin/linux-amd64", update = "linux-amd64 self-update" }, completions = { lazy-linux-amd64 = "lazy-linux-amd64 completions zsh" } }
 
 # --- linux + native only ------------------------------------------------------------------
 sys-linux-native = { on = ["linux"], env = "native", dnf = { copr = "synth/native" } }
 tool-linux-native = { on = ["linux"], env = ["native"], via = "mise", mise = { version = "5" }, completions = { cmd-linux-native = "cmd-linux-native completion zsh" } }
 py-linux-native = { on = ["linux"], env = "native", via = "uv" }
-boot-linux-native = { on = ["linux"], env = "native", via = "upstream", upstream = { command = "curl -fsSL https://example.invalid/linux-native.sh | sh", creates = "$HOME/.local/bin/linux-native", update = "linux-native self-update" }, lazy_completions = { lazy-linux-native = "lazy-linux-native completions zsh" } }
+boot-linux-native = { on = ["linux"], env = "native", via = "upstream", upstream = { command = "curl -fsSL https://example.invalid/linux-native.sh | sh", creates = "$HOME/.local/bin/linux-native", update = "linux-native self-update" }, completions = { lazy-linux-native = "lazy-linux-native completions zsh" } }
 
 # --- linux + orbstack only ----------------------------------------------------------------
 sys-linux-orbstack = { on = ["linux"], env = "orbstack", dnf = { copr = "synth/orbstack" } }
 tool-linux-orbstack = { on = ["linux"], env = ["orbstack"], via = "mise", mise = { version = "6" }, completions = { cmd-linux-orbstack = "cmd-linux-orbstack completion zsh" } }
 py-linux-orbstack = { on = ["linux"], env = "orbstack", via = "uv" }
-boot-linux-orbstack = { on = ["linux"], env = "orbstack", via = "upstream", upstream = { command = "curl -fsSL https://example.invalid/linux-orbstack.sh | sh", creates = "$HOME/.local/bin/linux-orbstack", update = "linux-orbstack self-update" }, lazy_completions = { lazy-linux-orbstack = "lazy-linux-orbstack completions zsh" } }
+boot-linux-orbstack = { on = ["linux"], env = "orbstack", via = "upstream", upstream = { command = "curl -fsSL https://example.invalid/linux-orbstack.sh | sh", creates = "$HOME/.local/bin/linux-orbstack", update = "linux-orbstack self-update" }, completions = { lazy-linux-orbstack = "lazy-linux-orbstack completions zsh" } }

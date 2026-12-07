@@ -46,7 +46,7 @@ Installing is the user's call. Ask which scope they want unless they said, and n
   paths = ["skills/name"]
   ```
 
-`chezmoi apply`, then `mise install`, installs it for every agent.
+`chezmoi apply` installs it for every agent; `mise run upgrade-skills [name...]` updates it from upstream.
 
 **Project level (this repository).** Use what the repository already uses, and bring no new manager into it:
 

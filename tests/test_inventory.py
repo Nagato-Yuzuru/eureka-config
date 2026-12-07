@@ -67,25 +67,28 @@ SCHEMA = REPO_ROOT / SCHEMA_DIR
 FIXTURE_DATA = Path(__file__).resolve().parent / "fixtures" / "inventory" / "chezmoidata"
 SYN = Inventory.load(FIXTURE_DATA)
 MACHINES = list(SYN.machines)
-GENERATED = load_data(FIXTURE_DATA / "zsh.toml")["zsh"]["generatedCompletions"]
 CACHE_HOME = load_data(FIXTURE_DATA / "xdg.toml")["xdg"]["cacheHome"]
 
-# The chezmoi templates under test, relative to a source dir.
+# The chezmoi templates and scripts under test, relative to a source dir.
 MISE_TASKS = Path("dot_config") / "mise" / "tasks"
 INSTALL_SCRIPT = Path("run_onchange_before_install-packages.sh.tmpl")
-REFRESH_SCRIPT = Path("run_onchange_after_refresh-completions.sh.tmpl")
+MISE_SCRIPT = Path("run_after_install-mise.sh")
+REMOVE_FILE = Path(".chezmoiremove.tmpl")
+ZSHRC_FILE = Path("dot_zshrc.tmpl")
 MISE_CONFIG = Path("dot_config") / "mise" / "conf.d" / "chezmoi.toml.tmpl"
-REFRESH_TASK = MISE_TASKS / "executable_refresh-completions.tmpl"
 AUDIT_TASK = MISE_TASKS / "executable_audit-completions.tmpl"
 UPGRADE_TASK = MISE_TASKS / "executable_upgrade-upstream.tmpl"
+UPGRADE_SKILLS_TASK = MISE_TASKS / "executable_upgrade-skills"
 LAZY_FILE = Path("dot_config") / "zsh" / "lazy-completions.zsh.tmpl"
 CONSUMERS = (
     INSTALL_SCRIPT,
-    REFRESH_SCRIPT,
+    MISE_SCRIPT,
+    REMOVE_FILE,
+    ZSHRC_FILE,
     MISE_CONFIG,
-    REFRESH_TASK,
     AUDIT_TASK,
     UPGRADE_TASK,
+    UPGRADE_SKILLS_TASK,
     LAZY_FILE,
 )
 
@@ -473,60 +476,27 @@ RENDER_CASES = [
             "plain": {"on": ["darwin", "linux"], "via": "mise"},
         },
         {
-            ("completions", "darwin-arm64"): ["kubectl kubectl completion zsh"],
+            ("completions", "darwin-arm64"): ["kubectl 'kubectl completion zsh'"],
             ("completions", "linux-arm64"): [],
         },
     ),
     RenderCase(
-        "completions-map-renders-one-line-per-command-sorted-and-keeps-shell-syntax",
+        "completions-map-renders-one-line-per-command-sorted-and-quoted-as-zsh-words",
         {
             "rust": {
                 "on": ["darwin"],
                 "via": "mise",
                 "completions": {
                     "rustup": "rustup completions zsh rustup",
-                    "cargo": "x | grep -q '^n' && clap_stub cargo 'C=zsh cargo' || y",
+                    "cargo": "CARGO_COMPLETE=zsh cargo +nightly || y",
                 },
             }
         },
         {
             ("completions", "darwin-arm64"): [
-                "cargo x | grep -q '^n' && clap_stub cargo 'C=zsh cargo' || y",
-                "rustup rustup completions zsh rustup",
+                "cargo 'CARGO_COMPLETE=zsh cargo +nightly || y'",
+                "rustup 'rustup completions zsh rustup'",
             ]
-        },
-    ),
-    RenderCase(
-        "mise-completions-map-the-mise-name-to-sorted-commands-where-the-package-installs",
-        {
-            "hugo": {
-                "on": ["darwin", "linux"],
-                "via": "mise",
-                "mise": {"name": "hugo-extended"},
-                "completions": {"hugo": "hugo completion zsh"},
-            },
-            "rust": {
-                "on": ["linux"],
-                "via": "mise",
-                "completions": {"rustup": "rustup completions zsh rustup", "cargo": "y"},
-            },
-        },
-        {
-            ("mise_completions", "linux-arm64"): ["hugo-extended hugo", "rust cargo rustup"],
-            ("mise_completions", "darwin-arm64"): ["hugo-extended hugo"],
-        },
-    ),
-    RenderCase(
-        # their installs never fire mise's hook; the full refresh still generates theirs
-        "mise-completions-skip-other-backends-that-completions-keeps",
-        {
-            "mise": {"on": ["darwin"], "completions": {"mise": "mise completion zsh"}},
-            "ruff": {"on": ["darwin"], "via": "uv", "completions": {"ruff": "x"}},
-            "plain": {"on": ["darwin"], "via": "mise"},
-        },
-        {
-            ("mise_completions", "darwin-arm64"): [],
-            ("completions", "darwin-arm64"): ["mise mise completion zsh", "ruff x"],
         },
     ),
     RenderCase(
@@ -549,18 +519,17 @@ RENDER_CASES = [
         {("mise_tools", "darwin-arm64"): ['"t" = "latest"']},
     ),
     RenderCase(
-        "lazy-completions-render-as-quoted-zsh-words-and-survive-a-via-switch",
+        "completions-escape-single-quotes-and-survive-a-via-switch",
         {
             "a": {
                 "on": ["darwin"],
-                "lazy_completions": {"c": "c gen 'zsh'"},
+                "completions": {"c": "c gen 'zsh'"},
                 "overrides": [{"when": "darwin/amd64", "via": "mise"}],
             },
         },
         {
-            ("lazy_completions", "darwin-arm64"): ["""c 'c gen '"'"'zsh'"'"''"""],
-            ("lazy_completions", "darwin-amd64"): ["""c 'c gen '"'"'zsh'"'"''"""],
-            ("completions", "darwin-arm64"): [],
+            ("completions", "darwin-arm64"): ["""c 'c gen '"'"'zsh'"'"''"""],
+            ("completions", "darwin-amd64"): ["""c 'c gen '"'"'zsh'"'"''"""],
         },
     ),
     RenderCase(
@@ -830,20 +799,6 @@ REJECTS = [
         },
         "packages.b.completions.c: the completion for 'c' on darwin-arm64 is already generated"
         " by packages.a",
-    ),
-    Reject(
-        "a-lazy-and-a-generated-completion-for-one-command",
-        {
-            "a": {"on": ["darwin"], "completions": {"c": "x"}},
-            "b": {"on": ["darwin"], "via": "mise", "lazy_completions": {"c": "y"}},
-        },
-        "packages.b.lazy_completions.c: the completion for 'c' on darwin-arm64 is already"
-        " generated by packages.a",
-    ),
-    Reject(
-        "one-package-declares-a-command-both-ways",
-        {"a": {"on": ["darwin"], "completions": {"c": "x"}, "lazy_completions": {"c": "x"}}},
-        "lazy_completions.c: already in completions",
     ),
     # --- the shape of one package
     Reject("unknown-key", {"foo": {"on": ["darwin"], "nope": "1"}}, "nope"),
@@ -1411,7 +1366,7 @@ def test_all_on_broken_data_writes_neither_output(source: Path, tmp_path: Path):
     src = _source_copy(source, tmp_path)
     for rel in (RENDERED_FILE, f"{SCHEMA_DIR}/machines.json"):
         (src / rel).write_text("clobbered\n")
-    (src / SCHEMA_DIR / "zsh.json").unlink()
+    (src / SCHEMA_DIR / "proxy.json").unlink()
     with (src / ".chezmoidata" / "packages.toml").open("a") as f:
         f.write('\n[packages.oops]\non = ["mars"]\n')
     before = _outputs(src)
@@ -1530,33 +1485,162 @@ def test_a_failing_package_manager_does_not_skip_the_rest_of_the_apply(
     ], "uv tools were skipped"
 
 
-@pytest.mark.parametrize("machine", ONE_MACHINE)
-def test_mise_config_renders_the_tools_table(machine: str, source: Path):
+@pytest.mark.parametrize("machine", MACHINES)
+def test_mise_config_renders_tools_and_skills_without_global_hooks(machine: str, source: Path):
+    """Global `[hooks]` merge into every project directory's mise config; convergence lives in
+    chezmoi's `run_after_install-mise.sh` script and explicit tasks instead."""
     doc = tomllib.loads(chezmoi_render(source / MISE_CONFIG, machine, source))
     assert doc["tools"] == tomllib.loads("\n".join(lines(SYN, "mise_tools", machine)))
-    assert "refresh-completions --changed" in doc["hooks"]["postinstall"], (
-        "postinstall must stay on the changed-only path — a bare refresh regenerates "
-        "every recipe after any mise install session, in any directory"
-    )
-
-
-@pytest.mark.parametrize("machine", MACHINES)
-def test_mise_config_renders_the_skills_table_and_links_it(machine: str, source: Path):
-    doc = tomllib.loads(chezmoi_render(source / MISE_CONFIG, machine, source))
     assert doc["skills"] == tomllib.loads("\n".join(skill_lines(SYN, machine)))
     assert doc["settings"]["skills"]["global_dirs"] == ["~/.agents/skills", "~/.claude/skills"]
-    sync, _, completions = doc["hooks"]["postinstall"].partition(";")
-    assert "skills sync -g --prune" in sync, (
-        "the links follow every install session, also one that installed no tool: a skill "
-        "that moved or left is not in $MISE_INSTALLED_TOOLS"
+    assert "hooks" not in doc
+
+
+def test_install_mise_script_is_valid_bash(source: Path):
+    check_shell(source / MISE_SCRIPT)
+
+
+def run_install_mise(
+    source: Path, tmp_path: Path, mise: str | None, *, in_local_bin: bool = False
+) -> tuple[subprocess.CompletedProcess[str], list[str]]:
+    log = tmp_path / "mise.log"
+    home = tmp_path / "home"
+    home.mkdir()
+    empty_path = tmp_path / "empty-bin"
+    empty_path.mkdir()
+    path_dir = empty_path
+    if mise is not None:
+        if in_local_bin:
+            local = home / ".local"
+            local.mkdir()
+            stub_bin(local, {"mise": f'printf "%s\\n" "$*" >> "{log}"\ncase "$*" in\n{mise}\nesac'})
+        else:
+            path_dir = stub_bin(
+                tmp_path, {"mise": f'printf "%s\\n" "$*" >> "{log}"\ncase "$*" in\n{mise}\nesac'}
+            )
+    proc = subprocess.run(
+        [BASH, str(source / MISE_SCRIPT)],
+        env={"PATH": f"{path_dir}:/usr/bin:/bin", "HOME": str(home)},
+        text=True,
+        capture_output=True,
+        check=False,
     )
-    assert "MISE_INSTALLED_TOOLS" in completions
+    return proc, log.read_text().splitlines() if log.exists() else []
 
 
-@pytest.mark.parametrize("machine", ONE_MACHINE)
-def test_mise_config_sweeps_lazy_completions_after_an_uninstall(machine: str, source: Path):
-    doc = tomllib.loads(chezmoi_render(source / MISE_CONFIG, machine, source))
-    assert doc["hooks"]["postuninstall"].endswith('lazy-completions.zsh" sweep')
+def test_install_mise_without_mise_skips_without_failing_the_apply(source: Path, tmp_path: Path):
+    # System PATH must not supply the host's real mise here.
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    proc = subprocess.run(
+        [BASH, str(source / MISE_SCRIPT)],
+        env={"PATH": str(empty), "HOME": str(tmp_path / "home")},
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr
+
+
+def test_install_mise_installs_tools_and_syncs_skills_from_local_bin(source: Path, tmp_path: Path):
+    """On a fresh machine, `install-packages.sh` just dropped mise into `~/.local/bin` before
+    the calling shell read `~/.zshenv`."""
+    proc, calls = run_install_mise(
+        source,
+        tmp_path,
+        mise='*skills*) printf "a: already linked\\nb: already linked\\n" ;;',
+        in_local_bin=True,
+    )
+    home = tmp_path / "home"
+    assert (proc.returncode, proc.stdout, proc.stderr) == (0, "", "")
+    assert calls == [f"-C {home} install", f"-C {home} skills sync -g --prune"]
+
+
+def test_install_mise_surfaces_non_trivial_skill_sync_lines(source: Path, tmp_path: Path):
+    proc, _ = run_install_mise(
+        source,
+        tmp_path,
+        mise='*skills*) printf "a: already linked\\nb: linked ~/.agents/skills/b\\n" ;;',
+    )
+    assert (proc.returncode, proc.stdout) == (0, "b: linked ~/.agents/skills/b\n")
+
+
+def test_install_mise_failing_install_still_syncs_skills_and_propagates_status(
+    source: Path, tmp_path: Path
+):
+    proc, calls = run_install_mise(source, tmp_path, mise="*install) exit 5 ;;")
+    home = tmp_path / "home"
+    assert proc.returncode == 5
+    assert calls == [f"-C {home} install", f"-C {home} skills sync -g --prune"]
+
+
+def test_install_mise_failing_skills_sync_propagates_status(source: Path, tmp_path: Path):
+    """Filtering `already linked` lines must not mask a non-zero exit from `skills sync`."""
+    proc, _ = run_install_mise(
+        source,
+        tmp_path,
+        mise='*skills*) printf "a: already linked\\n"; exit 7 ;;',
+    )
+    assert proc.returncode == 7
+
+
+def test_upgrade_skills_task_is_valid_bash(source: Path):
+    check_shell(source / UPGRADE_SKILLS_TASK)
+
+
+def run_upgrade_skills_task(
+    source: Path, tmp_path: Path, args: list[str], mise: str = "*) ;;"
+) -> tuple[subprocess.CompletedProcess[str], list[str]]:
+    log = tmp_path / "mise.log"
+    home = tmp_path / "home"
+    home.mkdir()
+    stub = stub_bin(
+        tmp_path,
+        {"mise": f'printf "%s\\n" "$*" >> "{log}"\ncase "$*" in\n{mise}\nesac'},
+    )
+    proc = subprocess.run(
+        [BASH, str(source / UPGRADE_SKILLS_TASK), *args],
+        env={"PATH": f"{stub}:/usr/bin:/bin", "HOME": str(home)},
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+    return proc, log.read_text().splitlines() if log.exists() else []
+
+
+@pytest.mark.parametrize(
+    ("args", "upgrade_tail"),
+    [
+        ([], "skills upgrade -g"),
+        (["wrangler"], "skills upgrade -g wrangler"),
+        (["gh-stack", "wrangler"], "skills upgrade -g gh-stack wrangler"),
+    ],
+    ids=["all", "one-named", "many-named"],
+)
+def test_upgrade_skills_upgrades_requested_scope_then_syncs(
+    args: list[str], upgrade_tail: str, source: Path, tmp_path: Path
+):
+    proc, calls = run_upgrade_skills_task(source, tmp_path, args)
+    home = tmp_path / "home"
+    assert proc.returncode == 0, proc.stderr
+    assert calls == [f"-C {home} {upgrade_tail}", f"-C {home} skills sync -g --prune"]
+
+
+@pytest.mark.parametrize("args", [["-n"], ["--dry-run", "wrangler"], ["-h"], ["--help"]])
+def test_upgrade_skills_read_only_flags_do_not_sync(args: list[str], source: Path, tmp_path: Path):
+    proc, calls = run_upgrade_skills_task(source, tmp_path, args)
+    home = tmp_path / "home"
+    assert proc.returncode == 0, proc.stderr
+    assert calls == [f"-C {home} skills upgrade -g {' '.join(args)}"]
+
+
+def test_upgrade_skills_aborts_before_sync_when_upgrade_fails(source: Path, tmp_path: Path):
+    proc, calls = run_upgrade_skills_task(
+        source, tmp_path, ["missing"], mise="*upgrade*) exit 4 ;;"
+    )
+    home = tmp_path / "home"
+    assert proc.returncode == 4
+    assert calls == [f"-C {home} skills upgrade -g missing"]
 
 
 @pytest.mark.parametrize("machine", ONE_MACHINE)
@@ -1572,8 +1656,24 @@ def test_lazy_completions_file_renders_this_machines_recipes(
         capture_output=True,
         check=True,
     ).stdout.splitlines()
-    want = [shlex.split(ln) for ln in lines(SYN, "lazy_completions", machine)]
+    want = [shlex.split(ln) for ln in lines(SYN, "completions", machine)]
     assert sorted(zip(recipes[::2], recipes[1::2], strict=True)) == sorted(map(tuple, want))
+
+
+@pytest.mark.parametrize("machine", PER_OS)
+def test_zshrc_renders_to_valid_zsh(machine: str, source: Path, tmp_path: Path):
+    script = tmp_path / "zshrc"
+    script.write_text(chezmoi_render(source / ZSHRC_FILE, machine, source))
+    check_shell(script, "zsh")
+
+
+def test_chezmoiremove_retires_eager_completions_artifacts(source: Path):
+    entries = [
+        ln.strip()
+        for ln in chezmoi_render(source / REMOVE_FILE, MACHINES[0], source).splitlines()
+        if ln.strip() and not ln.startswith("#")
+    ]
+    assert entries == [".config/mise/tasks/refresh-completions", f"{CACHE_HOME}/zsh/completions"]
 
 
 @pytest.mark.parametrize("machine", ONE_MACHINE)
@@ -1630,180 +1730,6 @@ def test_an_upstream_tool_not_installed_here_is_skipped(machine: str, source: Pa
     assert not (logs / f"{machine}.log").exists()
 
 
-@pytest.mark.parametrize("machine", ONE_MACHINE)
-def test_refresh_completions_task_renders_to_valid_bash(machine: str, source: Path, tmp_path: Path):
-    """The recipe heredoc is `read` line by line: one `<cmd> <recipe>` per line, no blank cmd."""
-    script = tmp_path / "refresh-completions"
-    rendered = chezmoi_render(source / REFRESH_TASK, machine, source)
-    script.write_text(rendered)
-    check_shell(script)
-    assert heredoc(rendered, "RECIPES") == lines(SYN, "completions", machine)
-    assert heredoc(rendered, "TOOLMAP") == lines(SYN, "mise_completions", machine)
-
-
-def run_refresh_task(
-    source: Path, machine: str, tmp_path: Path, args: list[str], env: Mapping[str, str]
-) -> tuple[subprocess.CompletedProcess[str], Path]:
-    """Render this machine's refresh-completions task and run it hermetically: a private
-    cache dir and $HOME, and a PATH of system utilities only. No synthetic recipe command
-    exists there, so every recipe the run selects reports `skip  _<cmd>`."""
-    script = tmp_path / "refresh-completions"
-    script.write_text(chezmoi_render(source / REFRESH_TASK, machine, source))
-    lazy = tmp_path / ".config" / "zsh" / "lazy-completions.zsh"
-    lazy.parent.mkdir(parents=True, exist_ok=True)
-    lazy.write_text(chezmoi_render(source / LAZY_FILE, machine, source))
-    proc = subprocess.run(
-        [BASH, str(script), *args],
-        env={
-            "PATH": "/usr/bin:/bin",
-            "HOME": str(tmp_path),
-            "ZDOTDIR": str(tmp_path),
-            "XDG_CACHE_HOME": str(tmp_path / "cache"),
-            **env,
-        },
-        text=True,
-        capture_output=True,
-        check=False,
-    )
-    return proc, tmp_path / "cache" / GENERATED
-
-
-@pytest.mark.parametrize("machine", ONE_MACHINE)
-def test_refresh_changed_ignores_tools_without_recipes(machine: str, source: Path, tmp_path: Path):
-    """The postinstall hook's hot path: a session that installed only tools owning no
-    recipe — any project-local `mise use` — writes nothing and exits 0 immediately."""
-    proc, out = run_refresh_task(
-        source,
-        machine,
-        tmp_path,
-        ["--changed"],
-        {"MISE_INSTALLED_TOOLS": '[{"name":"no-recipe-tool","version":"1.0.0"}]'},
-    )
-    assert (proc.returncode, proc.stdout, proc.stderr) == (0, "", "")
-    assert not out.exists()
-
-
-@pytest.mark.parametrize("machine", ONE_MACHINE)
-def test_refresh_changed_overlays_only_the_installed_tools_commands(
-    machine: str, source: Path, tmp_path: Path
-):
-    """`--changed` processes the installed tools' commands and nothing else; files other
-    tools own stay in place (removal is the no-arg rebuild's job)."""
-    tool, *cmds = lines(SYN, "mise_completions", machine)[0].split()
-    (tmp_path / "cache" / GENERATED).mkdir(parents=True)
-    (tmp_path / "cache" / GENERATED / "_zzz").write_text("#compdef zzz\n")
-    proc, out = run_refresh_task(
-        source,
-        machine,
-        tmp_path,
-        ["--changed"],
-        {"MISE_INSTALLED_TOOLS": json.dumps([{"name": tool, "version": "1.0.0"}])},
-    )
-    assert proc.returncode == 0, proc.stderr
-    processed = {ln.split()[1] for ln in proc.stdout.splitlines()}
-    assert processed == {f"_{c}" for c in cmds}
-    assert (out / "_zzz").exists()
-    assert {p.name for p in out.iterdir()} <= {"_zzz", *(f"_{c}" for c in cmds)}
-
-
-@pytest.mark.parametrize("machine", ONE_MACHINE)
-def test_refresh_full_run_rebuilds_from_scratch(machine: str, source: Path, tmp_path: Path):
-    """No args: a file whose tool left packages.toml (or never had a recipe) is gone
-    afterwards — the only mode that removes."""
-    (tmp_path / "cache" / GENERATED).mkdir(parents=True)
-    (tmp_path / "cache" / GENERATED / "_zzz").write_text("#compdef zzz\n")
-    proc, out = run_refresh_task(source, machine, tmp_path, [], {})
-    assert proc.returncode == 0, proc.stderr
-    assert not (out / "_zzz").exists()
-
-
-def test_refresh_changed_outside_the_hook_fails_loudly(source: Path, tmp_path: Path):
-    """`--changed` without the hook's $MISE_INSTALLED_TOOLS is a misuse, not a full run."""
-    proc, out = run_refresh_task(source, MACHINES[0], tmp_path, ["--changed"], {})
-    assert proc.returncode != 0
-    assert "postinstall" in proc.stderr
-    assert not out.exists()
-
-
-@pytest.mark.parametrize("machine", ONE_MACHINE)
-def test_onchange_refresh_script_keys_on_this_machines_recipes(
-    machine: str, source: Path, tmp_path: Path
-):
-    """chezmoi re-runs it when its rendered content changes, so the recipe list is rendered
-    into it verbatim."""
-    script = tmp_path / "refresh-completions.sh"
-    rendered = chezmoi_render(source / REFRESH_SCRIPT, machine, source)
-    script.write_text(rendered)
-    check_shell(script)
-    assert heredoc(rendered, "RECIPES") == [
-        *lines(SYN, "completions", machine),
-        *lines(SYN, "lazy_completions", machine),
-    ]
-
-
-def run_onchange_refresh(
-    source: Path, tmp_path: Path, mise: str | None, env: Mapping[str, str] = {}
-) -> tuple[subprocess.CompletedProcess[str], list[str]]:
-    """Run the onchange refresh script with nothing on PATH but, when `mise` is a stub body
-    (a `case "$1"` arm list), a `mise` that runs it after logging `<args>|$XDG_CACHE_HOME`.
-    Returns the process and the logged calls."""
-    log = tmp_path / "mise.log"
-    stubs = {}
-    if mise is not None:
-        stubs["mise"] = (
-            f'printf "%s|%s\\n" "$*" "${{XDG_CACHE_HOME-}}" >> "{log}"\ncase "$1" in\n{mise}\nesac'
-        )
-    stub = stub_bin(tmp_path, stubs)
-    script = tmp_path / "refresh-completions.sh"
-    script.write_text(chezmoi_render(source / REFRESH_SCRIPT, MACHINES[0], source))
-    proc = subprocess.run(
-        [BASH, str(script)],
-        env={"PATH": str(stub), "HOME": str(tmp_path), **env},
-        text=True,
-        capture_output=True,
-        check=False,
-    )
-    return proc, log.read_text().splitlines() if log.exists() else []
-
-
-def test_onchange_refresh_without_mise_defers_without_failing_the_apply(
-    source: Path, tmp_path: Path
-):
-    proc, _ = run_onchange_refresh(source, tmp_path, mise=None)
-    assert proc.returncode == 0, proc.stderr
-
-
-def test_onchange_refresh_defers_while_the_toolset_is_incomplete(source: Path, tmp_path: Path):
-    """`mise ls --missing` listing anything means `mise install` has not run: its postinstall
-    hook owns the first generation, so no `mise run` here."""
-    proc, calls = run_onchange_refresh(source, tmp_path, mise='ls) echo "kit stable" ;;')
-    assert proc.returncode == 0, proc.stderr
-    assert calls == ["ls --missing|"]
-
-
-@pytest.mark.parametrize(
-    ("preset", "want"),
-    [(None, f"$HOME/{CACHE_HOME}"), ("/elsewhere/cache", "/elsewhere/cache")],
-    ids=["unset-derives-from-home", "set-is-kept"],
-)
-def test_onchange_refresh_runs_the_task_with_the_cache_dir(
-    preset: str | None, want: str, source: Path, tmp_path: Path
-):
-    """An apply from a shell that never read ~/.zshenv still hands the task its cache dir."""
-    env = {} if preset is None else {"XDG_CACHE_HOME": preset}
-    proc, calls = run_onchange_refresh(source, tmp_path, mise="*) ;;", env=env)
-    assert proc.returncode == 0, proc.stderr
-    want = want.replace("$HOME", str(tmp_path))
-    assert calls == [f"ls --missing|{preset or ''}", f"run refresh-completions|{want}"]
-
-
-def test_onchange_refresh_survives_a_failing_task(source: Path, tmp_path: Path):
-    """A failed recipe leaves one completion missing; it must not fail the apply."""
-    proc, calls = run_onchange_refresh(source, tmp_path, mise="run) exit 3 ;;")
-    assert proc.returncode == 0, proc.stderr
-    assert calls[-1].startswith("run refresh-completions|")
-
-
 @pytest.mark.parametrize("machine", PER_OS)
 def test_audit_completions_task_renders_to_valid_zsh(machine: str, source: Path, tmp_path: Path):
     script = tmp_path / "audit-completions"
@@ -1813,4 +1739,5 @@ def test_audit_completions_task_renders_to_valid_zsh(machine: str, source: Path,
     system = "brewfile" if _os(machine) == "darwin" else "dnf_list"
     assert heredoc(rendered, "PACKAGES") == lines(SYN, system, machine)
     assert heredoc(rendered, "UVTOOLS") == lines(SYN, "uv_tools", machine)
-    assert heredoc(rendered, "RECIPES") == lines(SYN, "completions", machine)
+    for ln in lines(SYN, "completions", machine):
+        assert ln in rendered

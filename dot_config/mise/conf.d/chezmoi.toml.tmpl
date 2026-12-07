@@ -35,18 +35,7 @@ activate_shims = false
 [settings.github]
 credential_command = "gh auth token"
 
-# Tasks are files in ~/.config/mise/tasks/, rendered by chezmoi from packages.toml:
-#   refresh-completions  regenerate the zsh completions no package manager ships
+# Tasks are files in ~/.config/mise/tasks/:
 #   audit-completions    who provides each tool's completion on this machine
-[hooks]
-# Fires after every `mise install`/`mise use`/`mise up` session, in any directory —
-# including project-local installs that touch no completion recipe. --changed keeps
-# that cheap: only the completions owned by what this session installed regenerate
-# (usually none — the task exits in milliseconds). "[]" = nothing was installed.
-# -C: recipes run against the global toolset, not the calling project's pins.
-# The skills are linked first and every time: a skill that moved or left installs no tool, so
-# "[]" does not mean its links are current. Not skills.auto_sync, which also links a project
-# pin's skills into that project's tree. grep: an unchanged directory reports itself on stdout
-# each time, under -q too.
-postinstall = 'mise -C "$HOME" skills sync -g --prune | grep -v "already linked"; [ "$MISE_INSTALLED_TOOLS" = "[]" ] || mise -C "$HOME" run refresh-completions --changed'
-postuninstall = 'zsh "$HOME/.config/zsh/lazy-completions.zsh" sweep'
+#   upgrade-upstream     update tools installed via their own upstream installer
+#   upgrade-skills       upgrade global upstream skills (all, or the named ones) and re-link
