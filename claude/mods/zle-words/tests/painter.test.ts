@@ -34,3 +34,15 @@ test('the first word key paints once with a decoration, then clears it', async (
   await edit($, ctrlW('修改分词'));
   expect(painted).toEqual([1, 0]);
 });
+
+test('a failed paint does not stop the edit', async ($, on) => {
+  mock.env(on, {WORDCHARS: ''});
+  on('prompt.read', () => ({value: {text: '修改分词规则', cursor: 6}}));
+  let paints = 0;
+  on('prompt.paint', () => {
+    paints++;
+    throw new Error('no box');
+  });
+  expect((await edit($, ctrlW('修改分词规则'))).text).toBe('修改分词');
+  expect(paints).toBe(1);
+});
