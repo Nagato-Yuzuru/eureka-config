@@ -126,6 +126,19 @@
           "description": "runtime environment(s): native, orbstack, or a non-empty list",
           "title": "Env"
         },
+        "lazy_completions": {
+          "additionalProperties": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "default": {},
+          "minProperties": 1,
+          "propertyNames": {
+            "minLength": 1
+          },
+          "title": "Lazy Completions",
+          "type": "object"
+        },
         "mise": {
           "$ref": "#/$defs/Mise",
           "default": {
@@ -380,6 +393,19 @@
           "description": "runtime environment(s): native, orbstack, or a non-empty list",
           "title": "Env"
         },
+        "lazy_completions": {
+          "additionalProperties": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "default": {},
+          "minProperties": 1,
+          "propertyNames": {
+            "minLength": 1
+          },
+          "title": "Lazy Completions",
+          "type": "object"
+        },
         "on": {
           "items": {
             "description": "a machine tag: an OS, or os/arch",
@@ -493,6 +519,19 @@
           "description": "runtime environment(s): native, orbstack, or a non-empty list",
           "title": "Env"
         },
+        "lazy_completions": {
+          "additionalProperties": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "default": {},
+          "minProperties": 1,
+          "propertyNames": {
+            "minLength": 1
+          },
+          "title": "Lazy Completions",
+          "type": "object"
+        },
         "on": {
           "items": {
             "description": "a machine tag: an OS, or os/arch",
@@ -594,6 +633,19 @@
           "default": null,
           "description": "runtime environment(s): native, orbstack, or a non-empty list",
           "title": "Env"
+        },
+        "lazy_completions": {
+          "additionalProperties": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "default": {},
+          "minProperties": 1,
+          "propertyNames": {
+            "minLength": 1
+          },
+          "title": "Lazy Completions",
+          "type": "object"
         },
         "on": {
           "items": {
