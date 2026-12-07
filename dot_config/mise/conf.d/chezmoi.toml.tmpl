@@ -1,4 +1,5 @@
 #:schema https://mise.jdx.dev/schema/mise.json
+# Overridden by ../config.toml (the mise CLI's) and ../config.local.toml (hand-written).
 # [tools] is compiled by `uv run render` from .chezmoidata/packages.toml (via: mise entries)
 [tools]
 {{ (index .rendered .machine).mise_tools }}
@@ -9,6 +10,7 @@ env_cache = true
 env_cache_ttl = "6h"
 npm.package_manager = "pnpm"
 minimum_release_age = "7d"
+paranoid = ["plugins"]
 # mise installs from mise.run (packages.toml), so no `brew upgrade`/`dnf upgrade` carries it.
 # It talks to aqua, GitHub releases and language registries that drift, so a stale
 # CLI breaks tool resolution, not just mise itself. Interval: auto_update_check_duration.

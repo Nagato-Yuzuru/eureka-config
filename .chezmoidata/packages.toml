@@ -43,7 +43,7 @@ completions = { starship = "starship completions zsh" }
 
 # mise.run is the recommended source on macOS and Linux alike: the single-binary release is
 # built with mise's optimised profile (the brew formula is slower and larger), and it is the
-# only one `mise self-update` can advance — auto_update in dot_config/mise/config.toml.tmpl
+# only one `mise self-update` can advance — auto_update in dot_config/mise/conf.d/chezmoi.toml.tmpl
 # replaces the `brew upgrade`/`dnf upgrade`.
 # completions: no installer ships one, so the recipe is load-bearing on every machine.
 # Needs `usage` (below) at completion time.
