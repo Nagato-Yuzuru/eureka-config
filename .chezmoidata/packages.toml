@@ -23,6 +23,10 @@
 #                 To tell them apart, run the recipe and read the output: a few KB that
 #                 call the binary back (`__complete`, `COMPLETE=`) ask at Tab time; tens
 #                 of KB or more that spell out the subcommands are a list.
+#   skills        agent skills that come with the tool, taken unchanged from GitHub:
+#                 a list of { repo = "owner/repo", paths = [dirs holding a SKILL.md],
+#                 optional ref }. They install wherever the package does. Fields, and
+#                 the skills that belong to no package: skills.toml.
 #
 # packages.local.toml (gitignored, beside this file) layers machine-local entries:
 # matching keys replace this file's entry whole; new keys are added.
@@ -171,6 +175,15 @@ dnf = { copr = "lihaohong/yazi" }
 
 [packages.gh]
 on = ["darwin", "linux"]
+
+# gh extensions: gh looks for them only under its own data dir, so no package manager can
+# supply one; `gh extension install` takes the release binary. After the system packages,
+# where gh comes from.
+[packages.gh-stack]
+on = ["darwin", "linux"]
+via = "upstream"
+upstream = { command = "gh extension install github/gh-stack", creates = "${XDG_DATA_HOME:-$HOME/.local/share}/gh/extensions/gh-stack/gh-stack", update = "gh extension upgrade gh-stack" }
+skills = [{ repo = "github/gh-stack", paths = ["skills/gh-stack"] }]
 
 [packages.shellcheck]
 on = ["darwin", "linux"]
@@ -352,6 +365,7 @@ completions = { act = "XDG_CONFIG_HOME=/var/empty act completion zsh" }
 on = ["darwin"]
 via = "mise"
 completions = { wrangler = "wrangler complete zsh" }
+skills = [{ repo = "cloudflare/skills", paths = ["skills/wrangler"] }]
 
 [packages.vacuum]
 on = ["darwin"]

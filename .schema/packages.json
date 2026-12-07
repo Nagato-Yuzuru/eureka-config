@@ -173,6 +173,15 @@
           "title": "Overrides",
           "type": "array"
         },
+        "skills": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/SkillSource"
+          },
+          "minItems": 1,
+          "title": "Skills",
+          "type": "array"
+        },
         "via": {
           "const": "mise",
           "title": "Via",
@@ -321,6 +330,38 @@
       "title": "Rpm",
       "type": "object"
     },
+    "SkillSource": {
+      "additionalProperties": false,
+      "description": "Skills of one GitHub repository, installed as upstream wrote them. A skill we change\nis a fork (tools/vendor/); one an application writes itself is the application's.",
+      "properties": {
+        "paths": {
+          "items": {
+            "pattern": "^[^/]+(/[^/]+)*$",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Paths",
+          "type": "array"
+        },
+        "ref": {
+          "default": null,
+          "minLength": 1,
+          "title": "Ref",
+          "type": "string"
+        },
+        "repo": {
+          "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$",
+          "title": "Repo",
+          "type": "string"
+        }
+      },
+      "required": [
+        "repo",
+        "paths"
+      ],
+      "title": "SkillSource",
+      "type": "object"
+    },
     "SystemPackage": {
       "additionalProperties": false,
       "properties": {
@@ -429,6 +470,15 @@
             "$ref": "#/$defs/Override"
           },
           "title": "Overrides",
+          "type": "array"
+        },
+        "skills": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/SkillSource"
+          },
+          "minItems": 1,
+          "title": "Skills",
           "type": "array"
         },
         "via": {
@@ -557,6 +607,15 @@
           "title": "Overrides",
           "type": "array"
         },
+        "skills": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/SkillSource"
+          },
+          "minItems": 1,
+          "title": "Skills",
+          "type": "array"
+        },
         "upstream": {
           "$ref": "#/$defs/Upstream"
         },
@@ -670,6 +729,15 @@
             "$ref": "#/$defs/Override"
           },
           "title": "Overrides",
+          "type": "array"
+        },
+        "skills": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/SkillSource"
+          },
+          "minItems": 1,
+          "title": "Skills",
           "type": "array"
         },
         "uv": {

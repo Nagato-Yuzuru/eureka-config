@@ -1,4 +1,4 @@
-"""Executable spec for the inventory: .chezmoidata/{platforms,machines,packages}.toml, its
+"""Executable spec for the inventory: .chezmoidata/{platforms,machines,packages,skills}.toml, its
 types (tools/inventory/model.py), resolution (inventory.py) and the compiled artifacts
 chezmoi loads from `.chezmoidata.json` (render.py, `uv run render`).
 
@@ -46,9 +46,11 @@ from inventory.render import (
     ARTIFACTS,
     RENDERED_FILE,
     SCHEMA_DIR,
+    SKILLS_ARTIFACT,
     render,
     render_data,
     render_machine,
+    render_skills,
     schemas,
     stale,
     write_if_changed,
@@ -118,12 +120,18 @@ def _source_copy(source: Path, tmp_path: Path) -> Path:
     return Path(shutil.copytree(source, tmp_path / "source"))
 
 
-def inventory(packages: Mapping[str, Any], machines: Mapping[str, Any] | None = None) -> Inventory:
-    """The synthetic platforms and machines (or the machines given), the packages given."""
+def inventory(
+    packages: Mapping[str, Any],
+    machines: Mapping[str, Any] | None = None,
+    skills: Mapping[str, Any] | None = None,
+) -> Inventory:
+    """The synthetic platforms and machines (or the machines given), the packages and the
+    skill groups given."""
     return Inventory.from_raw(
         load_data(FIXTURE_DATA / "platforms.toml")["platforms"],
         load_data(FIXTURE_DATA / "machines.toml")["machines"] if machines is None else machines,
         packages,
+        skills,
     )
 
 
@@ -148,6 +156,10 @@ def write_table(path: Path, table: str, entries: Mapping[str, Any]) -> None:
 
 def lines(inv: Inventory, artifact: str, machine: str) -> list[str]:
     return render(artifact, inv.resolved(machine)).splitlines()
+
+
+def skill_lines(inv: Inventory, machine: str) -> list[str]:
+    return render_skills(inv.skills(machine)).splitlines()
 
 
 def _os(machine: str) -> str:
@@ -667,7 +679,7 @@ def test_render(packages: Mapping[str, Any], artifact: str, machine: str, want: 
 def test_no_packages_renders_nothing():
     inv = inventory({})
     assert {m: render_machine(inv, m) for m in MACHINES} == {
-        m: dict.fromkeys(ARTIFACTS, "") for m in MACHINES
+        m: dict.fromkeys([*ARTIFACTS, SKILLS_ARTIFACT], "") for m in MACHINES
     }
 
 
@@ -1088,6 +1100,123 @@ def test_local_file_rejects_a_stray_top_level_table(tmp_path: Path):
         Inventory.load(_local_data(tmp_path, '[package.extra]\non = ["darwin"]\n'))
 
 
+# --- skills: a package's own, and the groups of skills.toml -------------------------------------
+
+KIT = {"repo": "o/kit", "paths": ["skills/kit"]}
+
+
+def test_a_packages_skills_go_wherever_the_package_goes():
+    inv = inventory({"foo": {"on": ["linux"], "env": "orbstack", "via": "mise", "skills": [KIT]}})
+    want = ['"kit" = { source = "github:o/kit", path = "skills/kit" }']
+    for m in MACHINES:
+        assert skill_lines(inv, m) == (want if m.endswith("-orbstack") else []), m
+
+
+def test_a_packages_skills_survive_an_override_that_switches_its_backend():
+    inv = inventory(
+        {
+            "foo": {
+                "on": ["darwin", "linux"],
+                "skills": [KIT],
+                "overrides": [{"when": "linux", "via": "mise"}],
+            }
+        }
+    )
+    assert {m: len(skill_lines(inv, m)) for m in MACHINES} == dict.fromkeys(MACHINES, 1)
+
+
+def test_a_group_places_itself_and_every_path_is_a_skill_named_after_its_directory():
+    inv = inventory(
+        {},
+        skills={
+            "g": {
+                "on": ["darwin/arm64"],
+                "repo": "o/r",
+                "ref": "v2",
+                "paths": ["skills/zeta", "nested/dir/alpha"],
+            }
+        },
+    )
+    assert skill_lines(inv, "darwin-arm64") == [
+        '"alpha" = { source = "github:o/r", path = "nested/dir/alpha", ref = "v2" }',
+        '"zeta" = { source = "github:o/r", path = "skills/zeta", ref = "v2" }',
+    ]
+    assert skill_lines(inv, "darwin-amd64") == []
+
+
+@pytest.mark.parametrize(
+    ("packages", "skills", "match"),
+    [
+        pytest.param(
+            {"a": {"on": ["darwin"], "skills": [KIT]}, "b": {"on": ["darwin"], "skills": [KIT]}},
+            {},
+            "packages.b.skills.0: the skill 'kit' on darwin-arm64 is already installed by"
+            " packages.a.skills.0",
+            id="two-packages-one-name",
+        ),
+        pytest.param(
+            {"a": {"on": ["linux"], "skills": [KIT]}},
+            {"g": {"on": ["linux"], "repo": "x/y", "paths": ["elsewhere/kit"]}},
+            "skills.g: the skill 'kit' on linux-arm64 is already installed by packages.a.skills.0",
+            id="a-group-and-a-package-one-name",
+        ),
+        pytest.param(
+            {"a": {"on": ["darwin"], "skills": [{"repo": "o/r", "paths": ["a/kit", "b/kit"]}]}},
+            {},
+            "paths name the skill 'kit' more than once",
+            id="one-source-one-name-twice",
+        ),
+        pytest.param({"a": {"on": ["darwin"], "skills": []}}, {}, "skills", id="empty-list"),
+        pytest.param(
+            {"a": {"on": ["darwin"], "skills": [{"repo": "o/r", "paths": []}]}},
+            {},
+            "paths",
+            id="no-paths",
+        ),
+        pytest.param(
+            {"a": {"on": ["darwin"], "skills": [{"repo": "github:o/r", "paths": ["s/k"]}]}},
+            {},
+            "repo",
+            id="repo-is-owner-slash-name",
+        ),
+        pytest.param(
+            {"a": {"on": ["darwin"], "skills": [{"repo": "o/r", "paths": ["skills/../k"]}]}},
+            {},
+            "a directory inside the repository",
+            id="path-stays-inside-the-repo",
+        ),
+        pytest.param(
+            {"a": {"on": ["darwin"], "skills": [KIT | {"on": ["darwin"]}]}},
+            {},
+            "Extra inputs are not permitted",
+            id="a-packages-skills-take-no-placement",
+        ),
+        pytest.param({}, {"g": KIT}, "skills.g.on", id="a-group-needs-on"),
+        pytest.param(
+            {},
+            {"g": KIT | {"on": ["darwin"], "env": "orbstack"}},
+            "never matches ['darwin']",
+            id="a-groups-env-reaches-its-tags",
+        ),
+    ],
+)
+def test_skill_validation_rejects(
+    packages: Mapping[str, Any], skills: Mapping[str, Any], match: str
+):
+    with pytest.raises(InventoryError) as e:
+        inventory(packages, skills=skills)
+    assert match in str(e.value)
+
+
+def test_two_machines_may_each_install_a_skill_of_the_same_name():
+    """A name is taken per machine: skills of one name that never meet do not collide."""
+    inv = inventory(
+        {"a": {"on": ["darwin"], "skills": [KIT]}},
+        skills={"g": {"on": ["linux"], "repo": "x/y", "paths": ["other/kit"]}},
+    )
+    assert skill_lines(inv, "darwin-arm64") != skill_lines(inv, "linux-arm64")
+
+
 # --- real data ----------------------------------------------------------------------------------
 
 
@@ -1096,7 +1225,7 @@ def test_real_data_compiles_every_artifact_for_every_declared_machine():
     real = Inventory.load(DATA)
     rendered = json.loads(render_data(real))["rendered"]
     assert set(rendered) == set(real.machines)
-    assert all(set(arts) == set(ARTIFACTS) for arts in rendered.values())
+    assert all(set(arts) == {*ARTIFACTS, SKILLS_ARTIFACT} for arts in rendered.values())
 
 
 def test_real_data_is_the_only_chezmoidata_in_the_source():
@@ -1139,6 +1268,17 @@ def test_fixture_artifact_is_non_empty_and_machine_specific_wherever_it_can_be(a
     assert held and all(held.values()), [m for m, t in held.items() if not t]
     assert len(set(held.values())) == len(held), "two machines share one copy"
     assert all(t == "" for m, t in texts.items() if m not in held)
+
+
+def test_fixture_skills_are_non_empty_and_machine_specific():
+    """The same premise, for the skills artifact: it comes from two files, and a machine that
+    read only one of them, or another machine's copy, has to differ."""
+    texts = {m: render_skills(SYN.skills(m)) for m in MACHINES}
+    assert all(texts.values())
+    assert len(set(texts.values())) == len(texts), "two machines share one copy"
+    for m in MACHINES:
+        declared = {s.declared.split(".")[0] for s in SYN.skills(m)}
+        assert declared == {"packages", "skills"}, m
 
 
 # --- .chezmoidata.json: compiled data loaded natively by chezmoi --------------------------------
@@ -1398,6 +1538,19 @@ def test_mise_config_renders_the_tools_table(machine: str, source: Path):
         "postinstall must stay on the changed-only path — a bare refresh regenerates "
         "every recipe after any mise install session, in any directory"
     )
+
+
+@pytest.mark.parametrize("machine", MACHINES)
+def test_mise_config_renders_the_skills_table_and_links_it(machine: str, source: Path):
+    doc = tomllib.loads(chezmoi_render(source / MISE_CONFIG, machine, source))
+    assert doc["skills"] == tomllib.loads("\n".join(skill_lines(SYN, machine)))
+    assert doc["settings"]["skills"]["global_dirs"] == ["~/.agents/skills", "~/.claude/skills"]
+    sync, _, completions = doc["hooks"]["postinstall"].partition(";")
+    assert "skills sync -g --prune" in sync, (
+        "the links follow every install session, also one that installed no tool: a skill "
+        "that moved or left is not in $MISE_INSTALLED_TOOLS"
+    )
+    assert "MISE_INSTALLED_TOOLS" in completions
 
 
 @pytest.mark.parametrize("machine", ONE_MACHINE)

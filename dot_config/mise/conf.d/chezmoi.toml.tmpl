@@ -3,8 +3,18 @@
 # [tools] is compiled by `uv run render` from .chezmoidata/packages.toml (via: mise entries)
 [tools]
 {{ (index .rendered .machine).mise_tools }}
+# Agent skills taken unchanged from upstream, compiled by `uv run render` from the `skills` of
+# .chezmoidata/packages.toml and from .chezmoidata/skills.toml. No lockfile: they follow
+# their branch like the tools follow `latest`, behind minimum_release_age.
+[skills]
+{{ (index .rendered .machine).mise_skills }}
 [settings]
 experimental = true
+# Where `mise skills sync -g` links the skills above, and the ones packslip tools ship. Both:
+# ~/.agents/skills is the shared one, Claude Code reads only its own. chezmoi writes real
+# files into the same two directories; mise replaces and removes only links it made
+# (.mise-skills.json there) and skips a name that is taken.
+skills.global_dirs = ["~/.agents/skills", "~/.claude/skills"]
 python.uv_venv_auto = "source" # use uv
 env_cache = true
 env_cache_ttl = "6h"
@@ -34,5 +44,9 @@ credential_command = "gh auth token"
 # that cheap: only the completions owned by what this session installed regenerate
 # (usually none — the task exits in milliseconds). "[]" = nothing was installed.
 # -C: recipes run against the global toolset, not the calling project's pins.
-postinstall = '[ "$MISE_INSTALLED_TOOLS" = "[]" ] || mise -C "$HOME" run refresh-completions --changed'
+# The skills are linked first and every time: a skill that moved or left installs no tool, so
+# "[]" does not mean its links are current. Not skills.auto_sync, which also links a project
+# pin's skills into that project's tree. grep: an unchanged directory reports itself on stdout
+# each time, under -q too.
+postinstall = 'mise -C "$HOME" skills sync -g --prune | grep -v "already linked"; [ "$MISE_INSTALLED_TOOLS" = "[]" ] || mise -C "$HOME" run refresh-completions --changed'
 postuninstall = 'zsh "$HOME/.config/zsh/lazy-completions.zsh" sweep'

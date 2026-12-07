@@ -3,6 +3,10 @@
 A package declares where it installs (`on`, optional `env`), how it installs (`via` plus
 its backend block), zsh `completions` and `lazy_completions`, and per-target `overrides` (each replacing the
 backend block or switching `via`). `via = "system"` resolves through `Platform.system`.
+
+Agent skills taken unchanged from a GitHub repository are declared in one of two places: a
+package's `skills`, which go wherever the package goes, or a `skills.toml` group, which says
+where itself.
 """
 
 from __future__ import annotations
@@ -174,6 +178,66 @@ EnvField = Annotated[
         }
     ),
 ]
+
+
+class _Placed(Strict):
+    """Declared for some machines: `on` tags, narrowed by `env`."""
+
+    on: Annotated[list[SelectorField], Field(min_length=1)]
+    env: EnvField | None = None  # omitted means every env; string or non-empty list
+
+    @model_validator(mode="after")
+    def _env_reaches_on(self) -> Self:
+        if self.env is not None:
+            allowed = set(self.env)
+            if dead := [s.tag for s in self.on if not (allowed & set(OS_ENVS[s.os]))]:
+                raise ValueError(f"env {list(self.env)!r} never matches {dead}")
+        return self
+
+    def matches(self, t: Target) -> bool:
+        return any(s.matches(t) for s in self.on) and (self.env is None or t.env in self.env)
+
+
+# --- skills: agent skills taken unchanged from upstream ----------------------------------------
+
+
+def _skill_dir(v: str) -> str:
+    if any(part in ("", ".", "..") for part in v.split("/")):
+        raise ValueError("a directory inside the repository, like skills/name")
+    return v
+
+
+GithubRepo = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")]
+SkillDir = Annotated[
+    NonEmpty,
+    AfterValidator(_skill_dir),
+    WithJsonSchema({"type": "string", "pattern": r"^[^/]+(/[^/]+)*$"}),
+]
+
+
+class SkillSource(Strict):
+    """Skills of one GitHub repository, installed as upstream wrote them. A skill we change
+    is a fork (tools/vendor/); one an application writes itself is the application's."""
+
+    repo: GithubRepo  # owner/repo
+    ref: NonEmpty | None = None  # branch, tag or commit; absent follows the default branch
+    # each a directory holding a SKILL.md; the skill is named after the directory
+    paths: Annotated[list[SkillDir], Field(min_length=1)]
+
+    @model_validator(mode="after")
+    def _one_skill_per_name(self) -> Self:
+        names = [skill_name(p) for p in self.paths]
+        if dup := sorted({n for n in names if names.count(n) > 1}):
+            raise ValueError(f"paths name the skill {dup[0]!r} more than once")
+        return self
+
+
+def skill_name(path: str) -> str:
+    return path.rsplit("/", 1)[-1]
+
+
+class SkillGroup(_Placed, SkillSource):
+    """A `skills.toml` entry: a source that belongs to no package, so it says where it goes."""
 
 
 # --- install: how -------------------------------------------------------------------------------
@@ -387,6 +451,8 @@ def _apply_override(pkg: Package, ov: Override) -> Package:
             common["completions"] = pkg.completions
         if pkg.lazy_completions:
             common["lazy_completions"] = pkg.lazy_completions
+        if pkg.skills:
+            common["skills"] = pkg.skills
         match target_via:
             case "system":
                 return SystemPackage(**common, brew=ov.brew or Formula(), dnf=ov.dnf or Rpm())
@@ -419,22 +485,19 @@ def _apply_override(pkg: Package, ov: Override) -> Package:
             assert_never(pkg)
 
 
-class _Package(Strict):
-    on: Annotated[list[SelectorField], Field(min_length=1)]
-    env: EnvField | None = None  # omitted means every env; string or non-empty list
+class _Package(_Placed):
     # command -> sh command printing its zsh completion; absent means none, {} is a mistake
     completions: Annotated[dict[NonEmpty, NonEmpty], Field(min_length=1)] = {}
     # the same, for a script that is specific to the tool's version: generated on first use
     # and kept per binary, so the recipe may depend on nothing but the binary it runs
     lazy_completions: Annotated[dict[NonEmpty, NonEmpty], Field(min_length=1)] = {}
+    # the skills that come with the package, on every machine it installs on, whatever the
+    # backend; absent means none, an empty list is a mistake
+    skills: Annotated[list[SkillSource], Field(min_length=1)] = []
     overrides: list[Override] = []
 
     @model_validator(mode="after")
     def _validate_package(self) -> Self:
-        if self.env is not None:
-            allowed = set(self.env)
-            if dead := [s.tag for s in self.on if not (allowed & set(OS_ENVS[s.os]))]:
-                raise ValueError(f"env {list(self.env)!r} never matches {dead}")
         if both := sorted(self.completions.keys() & self.lazy_completions.keys()):
             raise ValueError(f"lazy_completions.{both[0]}: already in completions")
         if isinstance(self, SystemPackage | MisePackage | UvPackage | UpstreamPackage):
@@ -445,9 +508,6 @@ class _Package(Strict):
                         if prev.matches(target):
                             eff = _apply_override(eff, prev)
         return self
-
-    def matches(self, t: Target) -> bool:
-        return any(s.matches(t) for s in self.on) and (self.env is None or t.env in self.env)
 
     def for_target(self, t: Target) -> Package:
         assert isinstance(self, SystemPackage | MisePackage | UvPackage | UpstreamPackage)
@@ -476,6 +536,7 @@ class SystemPackage(_Package):
             spec=spec,
             completions=self.completions,
             lazy_completions=self.lazy_completions,
+            skills=self.skills,
         )
 
 
@@ -490,6 +551,7 @@ class MisePackage(_Package):
             spec=self.mise,
             completions=self.completions,
             lazy_completions=self.lazy_completions,
+            skills=self.skills,
         )
 
 
@@ -504,6 +566,7 @@ class UvPackage(_Package):
             spec=self.uv,
             completions=self.completions,
             lazy_completions=self.lazy_completions,
+            skills=self.skills,
         )
 
 
@@ -518,6 +581,7 @@ class UpstreamPackage(_Package):
             spec=self.upstream.pinned(),
             completions=self.completions,
             lazy_completions=self.lazy_completions,
+            skills=self.skills,
         )
 
 
@@ -552,6 +616,10 @@ Package = Annotated[
 
 class PackagesDoc(Strict):
     packages: dict[NonEmpty, Package]
+
+
+class SkillsDoc(Strict):
+    skills: dict[NonEmpty, SkillGroup] = {}
 
 
 class PlatformsDoc(Strict):
@@ -635,6 +703,7 @@ class ClaudeDoc(Strict):
 
 DOCS: dict[str, type[Strict]] = {
     "packages.toml": PackagesDoc,
+    "skills.toml": SkillsDoc,
     "platforms.toml": PlatformsDoc,
     "machines.toml": MachinesDoc,
     "xdg.toml": XdgDoc,
@@ -655,6 +724,7 @@ class Resolved(Strict):
     spec: Spec
     completions: dict[NonEmpty, NonEmpty]
     lazy_completions: dict[NonEmpty, NonEmpty]
+    skills: list[SkillSource] = []
 
     @property
     def install_identity(self) -> tuple[str, str]:
@@ -674,3 +744,22 @@ class Resolved(Strict):
                 return "upstream executable", creates
             case _:
                 assert_never(self.spec)
+
+
+class ResolvedSkill(Strict):
+    """One skill as it installs on one machine. What the skill renderer takes."""
+
+    name: NonEmpty
+    repo: GithubRepo
+    path: NonEmpty
+    ref: NonEmpty | None
+    declared: NonEmpty  # the entry that declares it, as its path in the data files
+
+
+def resolve_skills(declared: str, source: SkillSource) -> list[ResolvedSkill]:
+    return [
+        ResolvedSkill(
+            name=skill_name(p), repo=source.repo, path=p, ref=source.ref, declared=declared
+        )
+        for p in source.paths
+    ]

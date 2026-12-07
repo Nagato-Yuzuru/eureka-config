@@ -1,0 +1,7 @@
+# Skills that belong to no package, placed like the packages are: one group everywhere, one
+# per env, so that with the packages' own skills (packages.toml) the skills artifact is
+# non-empty on every machine and differs between any two.
+[skills]
+shared = { on = ["darwin", "linux"], repo = "synth/shared-skills", paths = ["skills/shared-skill"] }
+linux-native = { on = ["linux"], env = "native", repo = "synth/env-skills", ref = "main", paths = ["skills/skill-linux-native"] }
+linux-orbstack = { on = ["linux"], env = "orbstack", repo = "synth/env-skills", paths = ["skills/skill-linux-orbstack"] }

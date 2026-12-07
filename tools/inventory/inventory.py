@@ -1,4 +1,5 @@
-"""Load .chezmoidata/*.toml, validate cross-file invariants, and resolve packages per machine.
+"""Load .chezmoidata/*.toml, validate cross-file invariants, and resolve packages and skills
+per machine.
 
 packages.local.toml, beside packages.toml and gitignored, is this machine's own layer:
 its entries replace the tracked ones of the same key whole, and any other key is added.
@@ -23,10 +24,13 @@ from inventory.model import (
     Platform,
     PlatformsDoc,
     Resolved,
+    ResolvedSkill,
+    SkillGroup,
+    SkillsDoc,
     Target,
+    resolve_skills,
 )
 
-DATA_FILES = ("machines.toml", "packages.toml", "platforms.toml")
 LOCAL_PACKAGES = "packages.local.toml"
 
 
@@ -71,22 +75,53 @@ def _check_unique(machine_id: str, items: list[Resolved]) -> None:
                     )
 
 
+def _machine_skills(
+    machine_id: str, target: Target, items: list[Resolved], groups: dict[str, SkillGroup]
+) -> list[ResolvedSkill]:
+    """Every skill installing on the machine, by name: its packages' and the groups'. All of
+    them land in one directory per agent, so a name is taken once."""
+    found = [
+        s
+        for r in items
+        for i, source in enumerate(r.skills)
+        for s in resolve_skills(f"packages.{r.key}.skills.{i}", source)
+    ] + [
+        s
+        for key in sorted(groups)
+        if (group := groups[key]).matches(target)
+        for s in resolve_skills(f"skills.{key}", group)
+    ]
+    by_name: dict[str, ResolvedSkill] = {}
+    for s in found:
+        if (other := by_name.setdefault(s.name, s)) is not s:
+            raise InventoryError(
+                f"{s.declared}: the skill {s.name!r} on {machine_id} is already"
+                f" installed by {other.declared}"
+            )
+    return [by_name[name] for name in sorted(by_name)]
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Inventory:
     platforms: dict[str, Platform]
     machines: dict[str, Machine]
     packages: dict[str, Package]
+    skill_groups: dict[str, SkillGroup]
     _by_machine: dict[str, list[Resolved]]
+    _skills_by_machine: dict[str, list[ResolvedSkill]]
 
     @classmethod
-    def from_raw(cls, platforms: Any, machines: Any, packages: Any) -> Inventory:
+    def from_raw(
+        cls, platforms: Any, machines: Any, packages: Any, skills: Any = None
+    ) -> Inventory:
         try:
             plats = PlatformsDoc.model_validate({"platforms": platforms}).platforms
             machs = MachinesDoc.model_validate({"machines": machines}).machines
             pkgs = PackagesDoc.model_validate({"packages": packages}).packages
+            groups = SkillsDoc.model_validate({"skills": skills or {}}).skills
         except ValidationError as e:
             raise InventoryError(_format_errors(e)) from e
-        return cls.build(plats, machs, pkgs)
+        return cls.build(plats, machs, pkgs, groups)
 
     @classmethod
     def load(cls, data_dir: Path) -> Inventory:
@@ -108,6 +143,7 @@ class Inventory:
             validated["platforms.toml"].platforms,
             validated["machines.toml"].machines,
             validated["packages.toml"].packages | local,
+            validated["skills.toml"].skills,
         )
 
     @classmethod
@@ -116,6 +152,7 @@ class Inventory:
         platforms: dict[str, Platform],
         machines: dict[str, Machine],
         packages: dict[str, Package],
+        skill_groups: dict[str, SkillGroup],
     ) -> Inventory:
         for mid, m in machines.items():
             if m.platform not in platforms:
@@ -125,6 +162,7 @@ class Inventory:
                 raise InventoryError(f"machines.{mid}: env {m.env!r} is not valid on {plat_os!r}")
 
         by_machine: dict[str, list[Resolved]] = {}
+        skills_by_machine: dict[str, list[ResolvedSkill]] = {}
         for mid, m in machines.items():
             plat = platforms[m.platform]
             target = Target(os=plat.os, arch=m.arch, env=m.env)
@@ -135,15 +173,23 @@ class Inventory:
             ]
             _check_unique(mid, items)
             by_machine[mid] = items
+            skills_by_machine[mid] = _machine_skills(mid, target, items, skill_groups)
 
         return cls(
             platforms=platforms,
             machines=machines,
             packages=packages,
+            skill_groups=skill_groups,
             _by_machine=by_machine,
+            _skills_by_machine=skills_by_machine,
         )
 
     def resolved(self, machine_id: str) -> list[Resolved]:
         if machine_id not in self._by_machine:
             raise InventoryError(f"machines.{machine_id}: not declared")
         return self._by_machine[machine_id]
+
+    def skills(self, machine_id: str) -> list[ResolvedSkill]:
+        if machine_id not in self._skills_by_machine:
+            raise InventoryError(f"machines.{machine_id}: not declared")
+        return self._skills_by_machine[machine_id]
