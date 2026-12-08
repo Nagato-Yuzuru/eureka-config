@@ -11,18 +11,11 @@
 #                 omitted = all).
 #   overrides     matching entries apply in order; switching `via` starts the new
 #                 backend afresh, otherwise each provided block replaces that block.
-#   completions   command -> sh command printing zsh completion. Generated files sit
-#                 LAST on fpath so package-manager completions always win; declare on
-#                 mise/uv tools and on system tools where a backend ships none.
-#                 `clap_stub <cmd> '<gen>'` wraps clap's dynamic `COMPLETE=zsh` output.
-#   lazy_completions  the same map, for a script that lists the tool's own options and so
-#                 goes stale with every version: generated on first Tab and kept per
-#                 binary, so it follows a project's pin and a self-update. The recipe may
-#                 depend on nothing but the binary it runs; one that only asks the
-#                 binary at Tab time (cobra, clap's COMPLETE=) belongs in `completions`.
-#                 To tell them apart, run the recipe and read the output: a few KB that
-#                 call the binary back (`__complete`, `COMPLETE=`) ask at Tab time; tens
-#                 of KB or more that spell out the subcommands are a list.
+#   completions   command -> sh command printing zsh completion. Generated on first Tab
+#                 (~/.config/zsh/lazy-completions.zsh), kept compiled per binary, and
+#                 registered only where no fpath completion already claims the command — so
+#                 package-manager completions always win. Declare on mise/uv tools and on
+#                 system tools where a backend ships none.
 #   skills        agent skills that come with the tool, taken unchanged from GitHub:
 #                 a list of { repo = "owner/repo", paths = [dirs holding a SKILL.md],
 #                 optional ref }. They install wherever the package does. Fields, and
@@ -51,7 +44,7 @@ on = ["darwin", "linux"]
 [packages.starship]
 on = ["darwin", "linux"]
 dnf = { copr = "atim/starship" }
-lazy_completions = { starship = "starship completions zsh" }
+completions = { starship = "starship completions zsh" }
 
 # mise.run is the recommended source on macOS and Linux alike: the single-binary release is
 # built with mise's optimised profile (the brew formula is slower and larger), and it is the
@@ -76,21 +69,18 @@ completions = { mise = "mise completion zsh" }
 on = ["darwin", "linux"]
 via = "upstream"
 upstream = { command = "curl -LsSf https://astral.sh/uv/install.sh | UV_NO_MODIFY_PATH=1 sh", creates = "$HOME/.local/bin/uv", update = "uv self update" }
-lazy_completions = { uv = "uv generate-shell-completion zsh" }
+completions = { uv = "uv generate-shell-completion zsh" }
 
 [packages.rustup]
 on = ["darwin", "linux"]
 via = "upstream"
 upstream = { command = "curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --no-modify-path -c rust-analyzer -c rust-src", creates = "${CARGO_HOME:-$HOME/.cargo}/bin/rustup", update = "rustup update" }
 
-[packages.rustup.lazy_completions]
-rustup = "rustup completions zsh rustup"
-
 [packages.rustup.completions]
+rustup = "rustup completions zsh rustup"
 # nightly's engine (rust-lang/cargo#14520) is dynamic — completes -p/--bin/
-# --features from the workspace — and its script must be sourced, hence the
-# stub; without a nightly toolchain, the toolchain's static _cargo.
-cargo = "rustup toolchain list | grep -q '^nightly' && clap_stub cargo 'CARGO_COMPLETE=zsh cargo +nightly' || rustup completions zsh cargo"
+# --features from the workspace; without a nightly toolchain, the static _cargo.
+cargo = "CARGO_COMPLETE=zsh cargo +nightly || rustup completions zsh cargo"
 
 [packages.cargo-binstall]
 on = ["darwin", "linux"]
@@ -198,7 +188,7 @@ on = ["darwin"]
 [packages.ast-grep]
 on = ["darwin"]
 overrides = [{ when = "darwin/amd64", via = "mise" }]
-lazy_completions = { ast-grep = "ast-grep completions zsh" }
+completions = { ast-grep = "ast-grep completions zsh" }
 
 [packages.duckdb]
 on = ["darwin"]
@@ -289,7 +279,7 @@ via = "mise"
 [packages.deno]
 on = ["darwin", "linux"]
 via = "mise"
-lazy_completions = { deno = "deno completions zsh" }
+completions = { deno = "deno completions zsh" }
 
 [packages.node]
 on = ["darwin", "linux"]
@@ -326,7 +316,7 @@ completions = { just = "just --completions zsh" }
 [packages.prek]
 on = ["darwin", "linux"]
 via = "mise"
-completions = { prek = "clap_stub prek 'COMPLETE=zsh prek'" }
+completions = { prek = "COMPLETE=zsh prek" }
 
 [packages.gopls]
 on = ["darwin", "linux"]
@@ -463,12 +453,12 @@ via = "mise"
 [packages.ruff]
 on = ["darwin", "linux"]
 via = "uv"
-lazy_completions = { ruff = "ruff generate-shell-completion zsh" }
+completions = { ruff = "ruff generate-shell-completion zsh" }
 
 [packages.ty]
 on = ["darwin", "linux"]
 via = "uv"
-lazy_completions = { ty = "ty generate-shell-completion zsh" }
+completions = { ty = "ty generate-shell-completion zsh" }
 
 # -- eBPF lab, linux only (system) --------------------------------------------
 # kernel-devel never matches OrbStack's kernel, so everything here takes the

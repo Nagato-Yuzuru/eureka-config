@@ -1,7 +1,7 @@
 """Schema and domain types for `.chezmoidata/*.toml`.
 
 A package declares where it installs (`on`, optional `env`), how it installs (`via` plus
-its backend block), zsh `completions` and `lazy_completions`, and per-target `overrides` (each replacing the
+its backend block), zsh `completions`, and per-target `overrides` (each replacing the
 backend block or switching `via`). `via = "system"` resolves through `Platform.system`.
 
 Agent skills taken unchanged from a GitHub repository are declared in one of two places: a
@@ -449,8 +449,6 @@ def _apply_override(pkg: Package, ov: Override) -> Package:
         common: dict[str, Any] = {"on": pkg.on, "env": pkg.env}
         if pkg.completions:
             common["completions"] = pkg.completions
-        if pkg.lazy_completions:
-            common["lazy_completions"] = pkg.lazy_completions
         if pkg.skills:
             common["skills"] = pkg.skills
         match target_via:
@@ -488,9 +486,6 @@ def _apply_override(pkg: Package, ov: Override) -> Package:
 class _Package(_Placed):
     # command -> sh command printing its zsh completion; absent means none, {} is a mistake
     completions: Annotated[dict[NonEmpty, NonEmpty], Field(min_length=1)] = {}
-    # the same, for a script that is specific to the tool's version: generated on first use
-    # and kept per binary, so the recipe may depend on nothing but the binary it runs
-    lazy_completions: Annotated[dict[NonEmpty, NonEmpty], Field(min_length=1)] = {}
     # the skills that come with the package, on every machine it installs on, whatever the
     # backend; absent means none, an empty list is a mistake
     skills: Annotated[list[SkillSource], Field(min_length=1)] = []
@@ -498,8 +493,6 @@ class _Package(_Placed):
 
     @model_validator(mode="after")
     def _validate_package(self) -> Self:
-        if both := sorted(self.completions.keys() & self.lazy_completions.keys()):
-            raise ValueError(f"lazy_completions.{both[0]}: already in completions")
         if isinstance(self, SystemPackage | MisePackage | UvPackage | UpstreamPackage):
             for i, ov in enumerate(self.overrides):
                 for target in ov.targets():
@@ -535,7 +528,6 @@ class SystemPackage(_Package):
             name=name or key,
             spec=spec,
             completions=self.completions,
-            lazy_completions=self.lazy_completions,
             skills=self.skills,
         )
 
@@ -550,7 +542,6 @@ class MisePackage(_Package):
             name=self.mise.name or key,
             spec=self.mise,
             completions=self.completions,
-            lazy_completions=self.lazy_completions,
             skills=self.skills,
         )
 
@@ -565,7 +556,6 @@ class UvPackage(_Package):
             name=self.uv.name or key,
             spec=self.uv,
             completions=self.completions,
-            lazy_completions=self.lazy_completions,
             skills=self.skills,
         )
 
@@ -580,7 +570,6 @@ class UpstreamPackage(_Package):
             name=key,
             spec=self.upstream.pinned(),
             completions=self.completions,
-            lazy_completions=self.lazy_completions,
             skills=self.skills,
         )
 
@@ -642,14 +631,6 @@ class XdgDoc(Strict):
     xdg: Xdg
 
 
-class Zsh(Strict):
-    generatedCompletions: NonEmpty  # where refresh-completions writes, under $XDG_CACHE_HOME
-
-
-class ZshDoc(Strict):
-    zsh: Zsh
-
-
 class Proxy(Strict):
     """Local sing-box HTTP proxy SSOT (sing-box config, shell alias, JetBrains ACP)."""
 
@@ -707,7 +688,6 @@ DOCS: dict[str, type[Strict]] = {
     "platforms.toml": PlatformsDoc,
     "machines.toml": MachinesDoc,
     "xdg.toml": XdgDoc,
-    "zsh.toml": ZshDoc,
     "proxy.toml": ProxyDoc,
     "claude.toml": ClaudeDoc,
 }
@@ -723,7 +703,6 @@ class Resolved(Strict):
     name: NonEmpty  # name on that backend (the cask's, for a cask)
     spec: Spec
     completions: dict[NonEmpty, NonEmpty]
-    lazy_completions: dict[NonEmpty, NonEmpty]
     skills: list[SkillSource] = []
 
     @property

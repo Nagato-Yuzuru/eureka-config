@@ -14,7 +14,6 @@ brew install chezmoi                               # macOS; git and make come wi
 sudo dnf upgrade -y                                # Fedora
 sudo dnf install -y chezmoi git make               # Fedora
 chezmoi init --apply git@github.com:Nagato-Yuzuru/eureka-config.git
-mise install
 ```
 
 On Fedora, log out and back in for zsh to become the login shell.

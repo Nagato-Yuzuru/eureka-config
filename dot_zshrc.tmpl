@@ -43,10 +43,8 @@ unset antidote_clones
 # fpath, front to back — the first _<cmd> found wins:
 #   hand-dropped completions; zsh-users/zsh-completions (`kind:clone` in
 #   .zsh_plugins.txt: antidote only clones it, so it goes on fpath here, before
-#   compinit); what Homebrew ships; what zsh and the system ship; and LAST the
-#   set `mise run refresh-completions` generates from packages.toml for tools no
-#   package manager covers — last on purpose, so a shipped completion always
-#   beats a generated one and the generated set only ever fills gaps.
+#   compinit); what Homebrew ships; what zsh and the system ship. Remaining gaps
+#   are filled after compinit by lazy-completions.zsh (from packages.toml).
 fpath=(
     "${XDG_DATA_HOME}/zsh/site-functions"
     "$(antidote path zsh-users/zsh-completions)/src"
@@ -54,7 +52,6 @@ fpath=(
     "{{ $brewPrefix }}/share/zsh/site-functions"
 {{- end }}
     "${fpath[@]}"
-    "${XDG_CACHE_HOME}/{{ .zsh.generatedCompletions }}"
 )
 
 autoload -Uz compinit
@@ -62,7 +59,11 @@ autoload -Uz compinit
 # Full compinit (security audit + dump rebuild) once a day, the cached dump otherwise. An array
 # assignment, not `[[ -n …(#q…) ]]`: that form needs extendedglob, and without it the test
 zcompdump=${ZDOTDIR:-$HOME}/.zcompdump
-zcompdump_stale=($zcompdump(Nmh+24) ${^fpath}(N/e:'[[ $REPLY -nt $zcompdump ]]':))
+zcompdump_stale=(
+    $zcompdump(Nmh+24)
+    ${ZDOTDIR:-$HOME}/.zshrc(N-.e:'[[ $REPLY -nt $zcompdump ]]':)
+    ${^fpath}(N/e:'[[ $REPLY -nt $zcompdump ]]':)
+)
 if [[ ! -s $zcompdump ]] || (($#zcompdump_stale)); then
     # compinit rewrites an existing dump only when the count of completion files changed, so
     # a stale dump would keep its old mtime and every later shell would take this branch again.

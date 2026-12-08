@@ -4,8 +4,7 @@
 
 Every artifact is one line per package in key order, in the exact syntax the
 consumer reads: Brewfile lines, dnf names and repos, mise `[tools]` entries,
-`uv tool install` specs, upstream installer and update commands, `<command> <recipe>` for
-refresh-completions, `<mise tool> <command>...` for its --changed filter, and zsh
+`uv tool install` specs, upstream installer and update commands, and zsh
 `<command> <recipe>` words for lazy-completions.zsh. The skills render to one artifact of
 their own, mise `[skills]` entries.
 """
@@ -110,27 +109,11 @@ def upstream_updates(rs: Iterable[Resolved]) -> list[str]:
 
 
 def completions(rs: Iterable[Resolved]) -> list[str]:
-    """`<command> <recipe>` for every package installing here that declares one."""
-    return [f"{cmd} {recipe}" for r in rs for cmd, recipe in sorted(r.completions.items())]
-
-
-def mise_completions(rs: Iterable[Resolved]) -> list[str]:
-    """`<mise tool name> <command>...` per mise-backed package with recipes — the map
-    `refresh-completions --changed` reads to turn $MISE_INSTALLED_TOOLS into the
-    commands whose completions a mise install session made stale."""
-    return [
-        f"{r.name} {' '.join(sorted(r.completions))}"
-        for r in rs
-        if isinstance(r.spec, Mise) and r.completions
-    ]
-
-
-def lazy_completions(rs: Iterable[Resolved]) -> list[str]:
     """Key and value of a zsh associative array, each quoted as one word."""
     return [
         f"{shlex.quote(cmd)} {shlex.quote(recipe)}"
         for r in rs
-        for cmd, recipe in sorted(r.lazy_completions.items())
+        for cmd, recipe in sorted(r.completions.items())
     ]
 
 
@@ -143,8 +126,6 @@ ARTIFACTS: dict[str, Callable[[Iterable[Resolved]], list[str]]] = {
     "upstream_installs": upstream_installs,
     "upstream_updates": upstream_updates,
     "completions": completions,
-    "mise_completions": mise_completions,
-    "lazy_completions": lazy_completions,
 }
 
 

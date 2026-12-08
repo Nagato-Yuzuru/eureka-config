@@ -86,17 +86,20 @@ jobs:
       - run: sudo dnf upgrade -y
       - run: sudo dnf install -y chezmoi git make
       - name: chezmoi init --apply
+        env:
+          MISE_GITHUB_TOKEN: ${{ github.token }}
         run: |
           # Stands in for an SSH identity: the externals clone public repos over SSH.
           git config --global url.https://github.com/.insteadOf git@github.com:
           chezmoi init --apply "file://$GITHUB_WORKSPACE"
-      - name: mise install
-        env:
-          MISE_GITHUB_TOKEN: ${{ github.token }}
-        run: mise install
 
       - name: A second apply changes nothing
-        run: chezmoi verify
+        run: |
+          # run_after_install-mise.sh is an always-run (`run_`) script, so plain `chezmoi verify`
+          # always flags it as pending. `--exclude=always` still verifies files, `run_once_`, and
+          # `run_onchange_` scripts.
+          chezmoi status --exclude=always
+          chezmoi verify --exclude=always
 
   bootstrap:
     needs: [changes, fresh-install]

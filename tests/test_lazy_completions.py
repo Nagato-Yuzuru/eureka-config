@@ -68,7 +68,7 @@ class Lab:
         return self._run(["-fc", script, "-", str(self.file)], path, cache)
 
     def command(self, verb: str, *path: Path) -> tuple[int, str, str]:
-        """`zsh lazy-completions.zsh <verb>`, as the mise task and hook run it."""
+        """`zsh lazy-completions.zsh <verb>`, as invoked from the CLI."""
         return self._run(["-f", str(self.file), verb], path, None)
 
     def _run(self, argv: list[str], path: tuple[Path, ...], cache: Path | None):

@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+#MISE description="upgrade global upstream skills (all, or the named ones) and re-link them"
+# Declared `[skills]` in ~/.config/mise/conf.d/chezmoi.toml have no lockfile and follow
+# upstream behind minimum_release_age. `chezmoi apply` only fetches missing skills and
+# reconciles symlinks when declarations change; run this task (`mise run upgrade-skills`,
+# or `mise run upgrade-skills <name>...`) to pull newer upstream commits and re-point links.
+set -euo pipefail
+
+mise -C "$HOME" skills upgrade -g "$@"
+for arg in "$@"; do
+    case "$arg" in
+    -n | --dry-run | -h | --help) exit 0 ;;
+    esac
+done
+mise -C "$HOME" skills sync -g --prune
