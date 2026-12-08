@@ -51,7 +51,6 @@ completions = { starship = "starship completions zsh" }
 # only one `mise self-update` can advance — auto_update in dot_config/mise/conf.d/chezmoi.toml.tmpl
 # replaces the `brew upgrade`/`dnf upgrade`.
 # completions: no installer ships one, so the recipe is load-bearing on every machine.
-# Needs `usage` (below) at completion time.
 [packages.mise]
 on = ["darwin", "linux"]
 via = "upstream"
@@ -270,7 +269,7 @@ mise.version = "1.14.5"
 
 # -- dev toolchains (mise) ----------------------------------------------------
 # No completions on go, node, cmake, typescript: zsh-users/zsh-completions ships
-# _golang _node _cmake _tsc. None on usage, gopls, oxlint, oxfmt, or the
+# _golang _node _cmake _tsc. None on gopls, oxlint, oxfmt, or the
 # language servers: nothing to generate.
 [packages.go]
 on = ["darwin", "linux"]
@@ -295,10 +294,6 @@ completions = { pnpm = "pnpm completion zsh" }
 on = ["darwin", "linux"]
 via = "mise"
 completions = { golangci-lint = "golangci-lint completion zsh" }
-
-[packages.usage]
-on = ["darwin", "linux"]
-via = "mise"
 
 [packages.fnox]
 on = ["darwin"]
