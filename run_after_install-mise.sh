@@ -5,7 +5,7 @@
 # (`mise -C ~ up`, `mise run upgrade-skills [name...]`).
 set -euo pipefail
 
-export PATH="$PATH:$HOME/.local/bin"
+export PATH="$PATH:$HOME/.local/bin:${CARGO_HOME:-$HOME/.cargo}/bin"
 if ! command -v mise >/dev/null 2>&1; then
     echo "install-mise: mise is not installed; skipping global tools and skills" >&2
     exit 0

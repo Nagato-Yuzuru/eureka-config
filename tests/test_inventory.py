@@ -1505,7 +1505,7 @@ def run_install_mise(
 ) -> tuple[subprocess.CompletedProcess[str], list[str]]:
     log = tmp_path / "mise.log"
     home = tmp_path / "home"
-    home.mkdir()
+    home.mkdir(exist_ok=True)
     empty_path = tmp_path / "empty-bin"
     empty_path.mkdir()
     path_dir = empty_path
@@ -1543,12 +1543,18 @@ def test_install_mise_without_mise_skips_without_failing_the_apply(source: Path,
 
 
 def test_install_mise_installs_tools_and_syncs_skills_from_local_bin(source: Path, tmp_path: Path):
-    """On a fresh machine, `install-packages.sh` just dropped mise into `~/.local/bin` before
-    the calling shell read `~/.zshenv`."""
+    """On a fresh machine, `install-packages.sh` just dropped mise into `~/.local/bin` and
+    rustup/cargo into `~/.cargo/bin` before the calling shell read `~/.zshenv`."""
+    cargo_dir = tmp_path / "home" / ".cargo"
+    cargo_dir.mkdir(parents=True)
+    stub_bin(cargo_dir, {"cargo": "exit 0"})
     proc, calls = run_install_mise(
         source,
         tmp_path,
-        mise='*skills*) printf "a: already linked\\nb: already linked\\n" ;;',
+        mise=(
+            "*install*) command -v cargo >/dev/null ;;\n"
+            '*skills*) printf "a: already linked\\nb: already linked\\n" ;;'
+        ),
         in_local_bin=True,
     )
     home = tmp_path / "home"
