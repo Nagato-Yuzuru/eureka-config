@@ -1,6 +1,7 @@
 ---
 name: find-skills
 description: Find an agent skill someone else has published, and install it. Use when the user asks "is there a skill for X", "find a skill that…", or wants a capability that an installable skill might already provide.
+disable-model-invocation: true
 ---
 
 # Find Skills
