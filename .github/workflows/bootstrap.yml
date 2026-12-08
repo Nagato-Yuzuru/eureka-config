@@ -94,7 +94,12 @@ jobs:
           chezmoi init --apply "file://$GITHUB_WORKSPACE"
 
       - name: A second apply changes nothing
-        run: chezmoi verify
+        run: |
+          # run_after_install-mise.sh is an always-run (`run_`) script, so plain `chezmoi verify`
+          # always flags it as pending. `--exclude=always` still verifies files, `run_once_`, and
+          # `run_onchange_` scripts.
+          chezmoi status --exclude=always
+          chezmoi verify --exclude=always
 
   bootstrap:
     needs: [changes, fresh-install]
