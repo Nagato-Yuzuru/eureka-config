@@ -11,13 +11,15 @@
 {{- if eq .chezmoi.os "darwin" }}
     "network": {
       "allowUnixSockets": [
-        "{{ .chezmoi.homeDir }}/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock"
+        "{{ .chezmoi.homeDir }}/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock",
+        "{{ .chezmoi.homeDir }}/Library/Application Support/rex/server.sock"
       ]
     },
 {{- end }}
     "filesystem": {
       "allowWrite": [
         "{{ .chezmoi.homeDir }}/{{ .xdg.cacheHome }}/uv",
+        "{{ .chezmoi.homeDir }}/{{ .xdg.cacheHome }}/prek",
         "{{ .chezmoi.homeDir }}/{{ .xdg.cacheHome }}/pnpm",
         "{{ .chezmoi.homeDir }}/{{ .xdg.dataHome }}/pnpm",
         "{{ .chezmoi.homeDir }}/go/pkg",
