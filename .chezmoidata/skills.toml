@@ -19,3 +19,15 @@
 # (dot_agents/skills), a skill an application installs itself (rex, peon-ping), and the
 # skills a mise packslip tool ships, which mise links unasked.
 [skills]
+
+[skills.mattpocock]
+on = ["darwin", "linux"]
+repo = "mattpocock/skills"
+paths = [
+  "skills/engineering/pr",
+  "skills/engineering/retro",
+  "skills/productivity/grill-me",
+  "skills/productivity/grilling",
+  "skills/productivity/handoff",
+  "skills/productivity/writing-for-agents",
+]

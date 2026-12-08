@@ -10,9 +10,11 @@ When debugging, fix the fault, not the place where it surfaced. The symptom is w
 **Why:** A symptom fix hides the evidence and leaves the fault free to surface somewhere else. Each one makes the system harder to reason about, because the code now carries a workaround for a bug nobody named.
 
 **Pattern:**
-- Reproduce first (if you can't reproduce it, you can't verify your fix).
+- Reproduce first, as a feedback loop: one command that goes red on this bug, green once it is fixed, and is fast enough to run after every change. Prefer a failing test at the nearest seam; otherwise a script that drives the entry point or replays captured input. Shrink the input until every remaining part matters. For a flaky bug, raise the failure rate (repeat, add load, pin the schedule) until red is reliable. Without a loop, say so before theorizing: you can't verify a fix you can't run.
 - Ask "why" at each step until the answer is a wrong decision in the code, not a consequence of an earlier one.
-- When stuck, instrument. Read the actual error and the actual state; don't guess.
+- Before testing hypotheses, rank them and show the list to the user: they often hold context that re-ranks it at once ("we just changed #3"). Don't wait on an answer they may not give; start from the top.
+- When stuck, instrument. Read the actual error and the actual state; don't guess. Give every temporary debug line one shared unique tag (`[DEBUG-a4f2]`) so removing them all is one search, and remove them before you finish.
+- Redact secrets in every command, output, and artifact you show; keep credentials in the environment the loop reads, not in its text.
 - **Ask whether the triggering state is legitimate.** If the system may be in that state, the code that broke on it is the root cause, and handling the state there is the fix. If the state should never exist, a check where it broke hides the bug: find what produced the state. Guards, retries, swallowed errors, clamped values, and discarded state are the usual ways to hide one.
 - Check for the pattern, not just the instance: find every place with the same fault and fix them all.
 - If a workaround needs a paragraph-long comment to justify it, the code is wrong. Fix the code, not the comment.
