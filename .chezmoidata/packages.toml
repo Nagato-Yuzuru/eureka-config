@@ -295,6 +295,13 @@ on = ["darwin", "linux"]
 via = "mise"
 completions = { golangci-lint = "golangci-lint completion zsh" }
 
+# GitHub Actions linter (fork of actionlint; nvim lints workflows with it). Not in
+# Mason. Profile fallback: ~/.config/jactionlint/jactionlint.yaml.
+[packages.jactionlint]
+on = ["darwin", "linux"]
+via = "mise"
+completions = { jactionlint = "jactionlint --completion=zsh" }
+
 [packages.fnox]
 on = ["darwin"]
 via = "mise"

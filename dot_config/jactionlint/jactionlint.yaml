@@ -1,0 +1,5 @@
+# User-global jactionlint config: applies only to a repository without its own
+# .github/jactionlint.yaml (or actionlint.yaml); a repository config always wins,
+# and the two are never merged. correctness = the checks of actionlint plus
+# jactionlint's bug detectors, without the security/policy rules of `default`.
+profile: correctness
