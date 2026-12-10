@@ -22,7 +22,7 @@ description: "Code & delivery. Apply when writing or reviewing Python. Run the r
 ## Errors
 
 - Libraries raise their own exception hierarchy (package base + specific subclasses); `ValueError`/`TypeError` stay reserved for argument-contract violations. Re-raising across a layer is `raise OwnError(...) from err` — always `from`.
-- Errors fail loudly: `except` handles what this layer can actually handle; everything else propagates. Catching to substitute a default and continue is the defect. Intentional suppression is `with contextlib.suppress(X):  # why` — visible, never a silent `pass`.
+- Errors fail loudly: `except` handles what this layer can actually handle; everything else propagates. Catching to substitute a default and continue is the defect. Intentional suppression is `with contextlib.suppress(X):  # <premise whose change would break this>` — visible, never a silent `pass`.
 
 ## Docs
 

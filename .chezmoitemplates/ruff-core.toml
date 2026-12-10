@@ -12,7 +12,7 @@ select = [
   "B",      # bugbear (B006 mutable defaults, B904 raise-from)
   "SIM",    # simplify
   "C4",     # comprehensions
-  "RUF",    # ruff-native
+  "RUF",    # ruff-native (incl. RUF100 unused/unknown noqa)
   "A",      # builtins shadowing
   "T20",    # no print in app code
   "PIE",    # misc lints
