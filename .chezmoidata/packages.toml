@@ -102,7 +102,7 @@ on = ["darwin", "linux"]
 via = "upstream"
 
 [packages.jbcontext.upstream]
-version = "0.9.23.1883"
+version = "0.9.25.2113"
 command = """\
   curl -fsSL https://download.jetbrains.com/jetbrains-context/release/download-jbcontext.sh \
   | bash -s -- --version={version} --no-path-update \
