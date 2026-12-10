@@ -51,7 +51,7 @@ Package manager is `pnpm` — never `npm`/`npx`. (A PreToolUse hook also blocks 
 {{ template "agent-python-toolchain" }}
 ## Subagents — Model Routing
 
-Delegation criteria and the routing table live in the `engineering` index. **Always set the model explicitly** — the Agent tool's `model` param, and `opts.model` on every Workflow `agent()` call; both otherwise silently inherit the main-loop model.
+Delegation criteria and the routing table live in the `engineering` index. **Every spawn gets a model from somewhere** — an agent type whose definition pins one, else the Agent tool's `model` param; and `opts.model` on every Workflow `agent()` call. A spawn with neither silently inherits the main-loop model.
 
 ## Memory
 

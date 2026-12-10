@@ -8,6 +8,8 @@
 - Every skill directory across all three roots has a SKILL.md (or SKILL.md.tmpl) whose
   YAML frontmatter declares ``name`` equal to the directory name and a non-empty
   ``description``.
+- A skill kept as one copy per harness (same name under dot_claude/ and dot_gemini/)
+  has the same ``description`` in both.
 """
 
 from __future__ import annotations
@@ -91,3 +93,25 @@ def test_every_skill_has_valid_frontmatter():
             assert isinstance(desc, str) and desc.strip(), (
                 f"{files[0].relative_to(REPO_ROOT)}: frontmatter description must be non-empty"
             )
+
+
+def skill_file(directory: Path) -> Path | None:
+    for name in ("SKILL.md", "SKILL.md.tmpl"):
+        if (directory / name).is_file():
+            return directory / name
+    return None
+
+
+def test_per_harness_copies_share_a_description():
+    claude = {p.name: skill_file(p) for p in skill_dirs(CLAUDE_SKILLS)}
+    gemini = {p.name: skill_file(p) for p in skill_dirs(GEMINI_SKILLS)}
+    both = sorted(n for n in claude.keys() & gemini.keys() if claude[n] and gemini[n])
+    assert both, "no skill has a copy in both dot_claude/ and dot_gemini/"
+
+    drifted = [
+        name
+        for name in both
+        if parse_frontmatter(claude[name])["description"]
+        != parse_frontmatter(gemini[name])["description"]
+    ]
+    assert not drifted, f"description differs between harness copies: {drifted}"
