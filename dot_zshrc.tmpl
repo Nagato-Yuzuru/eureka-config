@@ -34,11 +34,28 @@ zsh_plugins_zsh=${ZDOTDIR:-$HOME}/.zsh_plugins.zsh
 
 source "${XDG_DATA_HOME}/zsh/antidote/antidote.zsh" # cloned by .chezmoiexternal.toml.tmpl
 
+# Serialize cold/stale cache builds across shells starting concurrently with an fcntl lock
+# (kernel-released on crash) while keeping warm starts lock-free and read-only.
+_zsh_init_lock() {
+    local lock=${XDG_CACHE_HOME}/zsh/init.lock fd
+    command mkdir -p ${lock:h} 2>/dev/null && { [[ -e $lock ]] || : >>$lock; } 2>/dev/null &&
+        zmodload -F zsh/system b:zsystem && zsystem flock -f fd $lock || { "$@"; return; }
+    { "$@"; } always { zsystem flock -u $fd; }
+}
+
+_zsh_bundle_plugins() {
+    local -a clones=($ANTIDOTE_HOME/*(N/))
+    if [[ ! -s $zsh_plugins_zsh || ! $zsh_plugins_zsh -nt $zsh_plugins_txt ]] || ((!$#clones)); then
+        antidote bundle <$zsh_plugins_txt >|$zsh_plugins_zsh.tmp &&
+            command mv -f $zsh_plugins_zsh.tmp $zsh_plugins_zsh
+    fi
+}
 antidote_clones=($ANTIDOTE_HOME/*(N/))
 if [[ ! -s $zsh_plugins_zsh || ! $zsh_plugins_zsh -nt $zsh_plugins_txt || $#antidote_clones -eq 0 ]]; then
-    antidote bundle <$zsh_plugins_txt >|$zsh_plugins_zsh
+    _zsh_init_lock _zsh_bundle_plugins
 fi
 unset antidote_clones
+unfunction _zsh_bundle_plugins
 
 # fpath, front to back — the first _<cmd> found wins:
 #   hand-dropped completions; zsh-users/zsh-completions (`kind:clone` in
@@ -56,33 +73,47 @@ fpath=(
 
 autoload -Uz compinit
 
-# Full compinit (security audit + dump rebuild) once a day, the cached dump otherwise. An array
-# assignment, not `[[ -n …(#q…) ]]`: that form needs extendedglob, and without it the test
-zcompdump=${ZDOTDIR:-$HOME}/.zcompdump
-zcompdump_stale=(
-    $zcompdump(Nmh+24)
-    ${ZDOTDIR:-$HOME}/.zshrc(N-.e:'[[ $REPLY -nt $zcompdump ]]':)
-    ${^fpath}(N/e:'[[ $REPLY -nt $zcompdump ]]':)
-)
-if [[ ! -s $zcompdump ]] || (($#zcompdump_stale)); then
-    # compinit rewrites an existing dump only when the count of completion files changed, so
-    # a stale dump would keep its old mtime and every later shell would take this branch again.
-    rm -f $zcompdump
-    compinit
-else
-    compinit -C
-fi
-unset zcompdump zcompdump_stale
-
-{ zcompile ${ZDOTDIR:-$HOME}/.zcompdump; } &|
+# Full compinit when .zshrc or any fpath directory is newer than the dump, `compinit -C`
+# otherwise. Array assignment, not `[[ -n …(#q…) ]]`: without extendedglob that form is a
+# non-empty literal string, always true.
+() {
+    local zcompdump=${ZDOTDIR:-$HOME}/.zcompdump
+    _zcompdump_stale() {
+        local -a stale=(
+            ${ZDOTDIR:-$HOME}/.zshrc(N-.e:'[[ $REPLY -nt $zcompdump ]]':)
+            ${^fpath}(N/e:'[[ $REPLY -nt $zcompdump ]]':)
+        )
+        [[ ! -s $zcompdump ]] || (($#stale))
+    }
+    _zcompdump_refresh() {
+        local rebuilt=0
+        if _zcompdump_stale; then
+            # -D bypasses compinit's file-count short-circuit so a stale dump's mtime always
+            # advances via compdump's atomic rename, without unlinking the live dump first.
+            compinit -D && compdump && rebuilt=1
+        else
+            compinit -C
+        fi
+        if [[ -s $zcompdump ]] && { ((rebuilt)) || [[ ! -s $zcompdump.zwc || $zcompdump -nt $zcompdump.zwc ]]; }; then
+            zcompile $zcompdump.tmp.zwc $zcompdump && command mv -f $zcompdump.tmp.zwc $zcompdump.zwc
+        fi
+    }
+    if ! _zcompdump_stale && [[ -s $zcompdump.zwc && ! $zcompdump -nt $zcompdump.zwc ]]; then
+        compinit -C
+    else
+        _zsh_init_lock _zcompdump_refresh
+    fi
+    unfunction _zcompdump_stale _zcompdump_refresh
+}
+unfunction _zsh_init_lock
 
 autoload bashcompinit && bashcompinit
 
 source "${XDG_CONFIG_HOME}/zsh/lazy-completions.zsh"
 
 # MISE — after compinit: mise's hook registers tool completions and, finding no compdef,
-# runs its own `compinit -i` against the bare fpath, writing a .zcompdump that the
-# `compinit -C` above then trusts for a day.
+# runs its own `compinit -i` against the bare fpath, writing a .zcompdump that `compinit -C`
+# above would then trust until fpath or .zshrc changes.
 
 eval "$(mise activate zsh)"
 {{- if eq .chezmoi.os "darwin" }}
