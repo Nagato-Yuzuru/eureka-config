@@ -1,0 +1,9 @@
+{{- /* The engineering skill's discipline and dependency bar, shared by every harness's copy. */ -}}
+## The discipline
+
+- **Cite what changed a decision.** When a principle changed a choice, name the principle and the choice in one line of your reply.
+- When work matches a principle and you deliberately deviate, say why in one line.
+
+## Dependencies clear a bar
+
+Prefer stdlib and already-declared deps. A new third-party package needs a reason: actively maintained, typed, and pulling in less than it saves.

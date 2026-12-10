@@ -5,6 +5,8 @@
 *.swp
 lazy-lock.json
 README.md
+AGENTS.md
+CLAUDE.md
 .git/
 .config/wezterm/wezterm-gui-sock-*
 

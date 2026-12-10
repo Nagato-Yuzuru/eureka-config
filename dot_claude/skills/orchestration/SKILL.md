@@ -29,7 +29,7 @@ Five tests. T1/T2 detect where separation is a mechanism; T3–T5 decide whether
 
 Shapes compose, and the ticket graph carries all of them: blocking edges encode the chain, blocker-free tickets are the parallel frontier.
 
-**Small-task floor.** When T3 rules out full decomposition — the change fits one file or class — the minimal flow that still honors T1 is one implementer, then linus-reviewer, then oracle post-hoc on the falsifiable findings. Reserve the judge panel for decisions with a genuine second plausible shape (one both candidates would dismiss in five lines is not one), and stop the panel at convergence: two independent candidates agreeing is the answer, not a reason to fund a third.
+**Small tasks.** When T3 rules out full decomposition — the change fits one file or class — work directly. Add a linus-reviewer pass when the change touches a contract, shared state, or anything expensive to get wrong: T1 is why that review needs its own context. Send a finding on to oracle when it is falsifiable and disputed. Reserve the judge panel for decisions with a genuine second plausible shape (one both candidates would dismiss in five lines is not one), and stop the panel at convergence: two independent candidates agreeing is the answer, not a reason to fund a third.
 
 ## Slice and ticket
 
