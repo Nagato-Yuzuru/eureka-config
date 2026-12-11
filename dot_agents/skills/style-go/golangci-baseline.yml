@@ -24,7 +24,11 @@ linters:
     - godox
   settings:
     errcheck:
-      check-blank: true # a blank drop needs //nolint:errcheck with a reason (nolintlint enforces it)
+      check-blank: true # a blank drop still needs //nolint:errcheck naming its premise
+      exclude-functions:
+        - fmt.Fprint
+        - fmt.Fprintf
+        - fmt.Fprintln
     godox:
       keywords: [XXX, BUG] # the non-canonical spellings of WARN and FIXME
     errorlint:
@@ -32,6 +36,7 @@ linters:
     sloglint:
       static-msg: true # variables go in attrs, not the message
     nolintlint:
+      allow-unused: false
       require-explanation: true
       require-specific: true
     gocognit:

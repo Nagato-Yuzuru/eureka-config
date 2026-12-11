@@ -12,8 +12,8 @@
 #                       `Agent(model:*<m>*)` ask rules: undocumented, but Claude Code
 #                       honors them and they override auto mode
 #
-# The only place a model name is spelled: the agents' model/effort lines, the engineering
-# skill's routing table, the routing text the Agent/Workflow hooks put in their deny
+# The only place a model name is spelled: the agents' model/effort lines, the orchestration
+# dispatch routing table, the routing text the Agent/Workflow hooks put in their deny
 # messages, the orchestration skeletons' agent() opts, and the permission rules for the
 # gated models all render from here.
 

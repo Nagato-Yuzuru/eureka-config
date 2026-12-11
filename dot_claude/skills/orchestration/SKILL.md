@@ -13,7 +13,7 @@ Five tests. T1/T2 detect where separation is a mechanism; T3–T5 decide whether
 
 - **T1 · Stance conflict.** The task needs two stances that contaminate each other in one context: find-everything vs judge-calmly, generate vs evaluate, presume guilty vs presume innocent. Separate contexts are then a requirement, not an optimization — no model tier removes the need, because one context cannot hold both incentives honestly.
 - **T2 · Fresh eyes.** The consumer must not see the producer's reasoning (a verifier anchors on it; a self-reviewer forgives it) → fresh-context subagent; a fork would inherit the bias. The reverse case: work that needs the conversation itself (decomposing, summarizing, filing what was just decided) belongs to the main loop or a fork, never a fresh subagent.
-- **T3 · Economics.** The engineering index's delegation criteria (compression ratio, overhead floor, discardable reads). Failing them, work directly.
+- **T3 · Economics.** Compression ratio ≥ ~10:1 (tokens read ÷ tokens kept), above the ~5-file overhead floor, and discardable reads (or isolating bulk output). Failing them, work directly.
 - **T4 · Mechanical verdict.** An evaluator loop converges only when acceptance is executable — tests, assertions, lint, ast-grep. Without a mechanizable verdict, use a single review pass plus owner judgment; a loop graded on vibes spins in place.
 - **T5 · Independence.** Parallel units share no written state; panels use diverse lenses (identical reviewers vote with identical bias, so their agreement is noise). A shared write target makes parallel the wrong shape regardless of model quality.
 
