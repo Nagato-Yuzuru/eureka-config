@@ -5,14 +5,11 @@ description: "Load at the start of any engineering task: writing, changing, revi
 
 # Engineering
 
-Each principle is its own skill, listed alongside this one and prefixed by area — Core, Architecture, Verification, Code & delivery. **Load a principle's skill with the Skill tool when you apply it**: the name is the compressed rule, the skill body is the full one.
+Each principle is its own `principle-*` skill, prefixed by area (Core, Architecture, Verification, Code & delivery) — load it with the Skill tool when you apply it.
 
 {{ template "agent-engineering-discipline" }}
 ## Operating procedures
 
-**Code search & navigation.** ripgrep (the Grep tool) is the default for all code search — its false positives are cheap to skim. Two exceptions: structural rewrite/codemod → `ast-grep --rewrite`; enumerating call sites before a contract change → LSP `findReferences` first, then `ast-grep 'foo($$$)'` where no language server covers the language, then ripgrep + manual filtering. LSP owns symbol-identity questions (definition, implementations, call hierarchy, hover). {{ template "semantic-search" }} An empty ast-grep result never proves absence — on a surprising miss, fall back to ripgrep and say so.
+**Code search & navigation.** Default to ripgrep (`Grep`). Use LSP for symbol identity (`definition`, `implementations`, `call hierarchy`, `hover`) and `findReferences` before contract changes; use `ast-grep` for structural rewrites (`--rewrite`) or call-site enumeration without LSP (an empty `ast-grep` result never proves absence — fall back to ripgrep and say so). If `jbcontext:context-search` is listed and you can describe a target without a name to grep, load that skill first.
 
-**Delegation.** Spawn a subagent when all three hold: compression ratio ≥ ~10:1 (tokens read ÷ tokens kept), above the ~5-file overhead floor, and the reads are discardable — otherwise search directly. Route bulk output to subagents; the main thread keeps summaries, not raw payloads. An agent type whose definition pins a model carries it: spawn it without `model`. For any other type, set `model` by the class of work: {{ template "claude-routing-table" . }} A hook denies a spawn left with no model from either source; picking the class is yours.
-
-{{ template "agent-engineering-repo-regimes" }}
-**Orchestration.** Structuring work into units or a multi-stage flow — whether to decompose at all, which shape (chain / fan-out / panel / evaluator loop), slicing into tickets, briefing, dispatching, collecting: load the `orchestration` skill.
+{{ template "agent-engineering-repo-regimes" -}}

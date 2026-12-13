@@ -9,7 +9,7 @@ A dispatched unit's prompt is a brief, and the brief is the unit's entire world:
 - **Scope** — one problem domain, named artifacts (paths, symbols), and the boundary stated positively ("fix tests only", "the oracle is read-only input").
 - **Context** — error output, decisions already made, adjudicated tradeoffs. Write it as if briefing someone who just walked in, because that is exactly the situation.
 - **Output contract** — when a machine consumes the result, give a schema and require "your entire final message is exactly this JSON"; when a human consumes it, require file:line references and evidence.
-- **Model** — set explicitly on every spawn; definition pins are the default, override per task difficulty. The routing table lives in the engineering index.
+- **Model** — set explicitly on every spawn; definition pins are the default, override per task difficulty. Routing: {{ template "claude-routing-table" . }}
 - **Discipline** — tell engineering delegates to load `/engineering`.
 
 When several delegates share a recipe, write one contract file they all read — recipe, verification contract, do-not-touch fences — kept outside their write scope (principle-build-the-lever).

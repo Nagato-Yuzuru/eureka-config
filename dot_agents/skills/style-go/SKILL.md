@@ -7,18 +7,18 @@ description: "Code & delivery. Apply when writing or reviewing Go. Run the golan
 
 ## Oracles first
 
-- **Baseline**: `golangci-baseline.yml` next to this file enforces the mechanical half of this skill; in a repo you own, install it and hold it at zero findings repo-wide; in a foreign repo, gate only the diff, against the repo's own config when it has one, otherwise against the baseline left uncommitted: `golangci-lint run --new-from-rev=<base>`. Prose below carries only what linters cannot.
+- **Baseline**: `golangci-baseline.yml` next to this file enforces the mechanical half of this skill; in a repo you own, install it and hold it at zero findings repo-wide; in a foreign repo, gate only the diff, against the repo's own config when it has one, otherwise against the baseline left uncommitted: `golangci-lint run --new-from-rev=<base>`. `nolintlint` checks unused directives only for enabled linters — every `//nolint:<name>` must name a linter active in the config. Prose below carries only what linters cannot.
 - **Version-gated idiom** (which stdlib construct exists at this `go` directive): load `modern-go-guidelines:use-modern-go`. It applies to lines you write — never license to modernize surrounding code.
 - **Generation**: tools pinned via go.mod `tool` directive (`go get -tool`), invoked by `//go:generate go tool <name> ...`, so a fresh clone reproduces with `go generate ./...`; CI gates with `go generate ./... && git diff --exit-code`.
 - Test-time: `goleak` for goroutine leaks. `gofmt` on whole files you create or heavily edit is always safe — universal in Go, unlike Python formatters.
 
 ## Errors
 
-- Intentional drop is `_ = w.Close() //nolint:errcheck // why it's safe here`. errcheck (`check-blank`) flags the bare and the blank-assigned call; nolintlint (`require-explanation`) rejects the directive without a why.
 - **The `%w` chain is contract.** Callers can `errors.Is/As` anything you wrap, so at published boundaries the chain carries only your layer's vocabulary (`fmt.Errorf("loading profile %s: %w", id, ErrNotFound)`); the foreign cause (`sql.ErrNoRows`) goes into the message via `%v`, logged once at the boundary that handles it. `fmt.Errorf` takes multiple `%w` since 1.20 — wrapping the foreign error alongside re-leaks it into contract.
 - Created errors are static — a package-level sentinel (`var ErrInvalidPort = errors.New("invalid port")`) or error type — with context joined by `%w` at the site (`fmt.Errorf("parsing %s: %w", path, ErrInvalidPort)`); a dynamic one-off at the return site doesn't ship (err113 enforces; test bodies excepted). Export the ones callers branch on; the rest stay unexported. Doc-comment the error set of exported functions. An error your own code produces or translates is a behavior — its negative-path test is ordinary test coverage; a merely propagated error is documented, not tested.
 - `errors.Join` for same-layer aggregation: collected validation failures, parallel failures, and the write-path defer `defer func() { err = errors.Join(err, f.Close()) }()` — a swallowed Close on a write path is a dropped error. `Is/As` match any branch of a join, so joining foreign errors extends contract too.
-- When callers must enumerate outcomes, promote expected failure modes out of `error` into the return value as a sealed sum type (below); `error` stays the open set for the unexpected.
+- When callers must enumerate outcomes, promote expected failure modes out of `error` into the return value as a sealed sum type (below); `error` stays the open set for the unexpected. Keep `(T, error)` atomic (`io.Reader`/`Writer` aside): on `err != nil`, `T` is zero; if a later step fails after an irreversible commit, carry the committed state on a typed error (`errors.As`) — fields on error types serve caller branching, never ad-hoc log attributes.
+- Unchecked returns: static wiring invariants (`MarkFlagRequired`, pre-validated patterns) become a **tripwire** (`must(err)` / test `t.Fatal`); formatter `fmt.Fprint*` sinks are baseline-excluded. For a genuine teardown or degraded-path drop, consolidate recurring sites into one helper and mark the single residue `_ = r.Close() //nolint:errcheck // <premise whose change would break this>`.
 
 ## Sum types & enums
 

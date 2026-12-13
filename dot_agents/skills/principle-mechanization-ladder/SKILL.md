@@ -11,6 +11,8 @@ Prose is the enforcement of last resort. To encode a convention, prefer (stronge
 
 **Pick the strongest rung the situation allows.** Agents copy whatever the surrounding code already does, so a weaker guard becomes the next template. An unrepresentable state that cannot compile beats a lint or banned API that fails CI, which beats a canonical helper, which beats a runtime check, which beats prose.
 
+**Guard the escape hatch too.** An open inline suppression (`allow` / `nolint` / `noqa`) drops a lint rung back to prose: excuse comments are free to generate, and scattered suppressions become the next template. Make suppressions two-way so an unfulfilled or disabled rule fails the check (`#[expect]` with `allow_attributes` denied, `RUF100`, `@ts-expect-error`, active-linter check on `nolint`); forbid inline suppression on soundness invariants and trim noisy heuristics in central config rather than taxing call sites. Separate context-free sinks (one home in config or one boundary helper) from **premise**-bound residue: turn static assumptions into executable **tripwires** (`assert` / `must`), and treat a second suppression of the same rule in a file as a signal to extract a helper or fix the rule.
+
 **When you repeat yourself, move the rule down the ladder.** When you catch yourself writing the same instruction a second time, or notice a recurring correction:
 1. Ask: can this be a type, a lint rule, a test, a hook, or a script?
 2. If yes, encode it and delete the instruction.
