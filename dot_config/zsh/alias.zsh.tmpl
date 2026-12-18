@@ -24,4 +24,4 @@ alias ls='ls --color=auto'
 {{- $url := printf "http://%s:%d" $proxyHost .proxy.port }}
 {{- $noProxy := .proxy.noProxy | join "," }}
 # Route selected CLIs through sing-box (local on macOS/native Linux, host via OrbStack in VMs; SSOT: .chezmoidata/proxy.toml).
-alias agy='HTTP_PROXY="{{ $url }}" HTTPS_PROXY="{{ $url }}" http_proxy="{{ $url }}" https_proxy="{{ $url }}" NO_PROXY="{{ $noProxy }}" no_proxy="{{ $noProxy }}" agy'
+alias agy='AGY_CLI_MAC_OPTION_AS_ALT=0 HTTP_PROXY="{{ $url }}" HTTPS_PROXY="{{ $url }}" http_proxy="{{ $url }}" https_proxy="{{ $url }}" NO_PROXY="{{ $noProxy }}" no_proxy="{{ $noProxy }}" agy'
