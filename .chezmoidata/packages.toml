@@ -297,9 +297,12 @@ completions = { golangci-lint = "golangci-lint completion zsh" }
 
 # GitHub Actions linter (fork of actionlint; nvim lints workflows with it). Not in
 # Mason. Profile fallback: ~/.config/jactionlint/jactionlint.yaml.
+# Pinned: v3 is arbitre, released from the same repository under another signing identity,
+# so `latest` fails verification. v2 gets no more releases; the way forward is arbitre.
 [packages.jactionlint]
 on = ["darwin", "linux"]
 via = "mise"
+mise = { version = "2.7.1" }
 completions = { jactionlint = "jactionlint --completion=zsh" }
 
 [packages.fnox]
