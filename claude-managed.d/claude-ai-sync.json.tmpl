@@ -1,0 +1,6 @@
+{{- /* Connectors stay off until this machine has its own denylist (gitignored). */ -}}
+{
+  "disableClaudeAiConnectors": {{ stat (joinPath .chezmoi.sourceDir "claude-managed.d/claude-ai-connectors.local.json") | not }},
+  "syncClaudeAiSkills": false,
+  "syncClaudeAiPlugins": false
+}

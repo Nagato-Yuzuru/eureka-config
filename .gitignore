@@ -337,3 +337,6 @@ cython_debug/
 
 # This machine's own packages, layered over packages.toml (tools/inventory/inventory.py).
 .chezmoidata/packages.local.toml
+
+# This machine's own settings.json fragments, such as its claude.ai connector denylist.
+claude-managed.d/*.local.json
