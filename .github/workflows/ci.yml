@@ -27,9 +27,11 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - name: Install what the runner image lacks
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          sh -c "$(curl -fsLS get.chezmoi.io)" -- -b "$HOME/.local/bin"
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-          sudo apt-get update -q
-          sudo apt-get install -yq --no-install-recommends zsh
+          gh release download -R twpayne/chezmoi -p 'chezmoi_*_linux_amd64.deb' -D "$RUNNER_TEMP"
+          install=(sudo apt-get install -yq --no-install-recommends zsh "$RUNNER_TEMP"/chezmoi_*.deb)
+          # The image's package lists are usually fresh enough to skip the slow update.
+          "${install[@]}" || { sudo apt-get update -q; "${install[@]}"; }
       - run: make test

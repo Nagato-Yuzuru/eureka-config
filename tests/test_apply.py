@@ -14,8 +14,10 @@ from conftest import chezmoi_source
 def test_every_dotfile_applies_to_an_empty_home_and_converges(tmp_path: Path):
     home = tmp_path / "home"
     home.mkdir()
-    # The XDG variables of whoever runs the suite would point back into their own home.
-    env = {k: v for k, v in os.environ.items() if not k.startswith("XDG_")} | {"HOME": str(home)}
+    # XDG variables would point back into the home of whoever runs the suite, and CI's
+    # UV_LOCKED demands a lockfile of the uv scripts that chezmoi runs.
+    env = {k: v for k, v in os.environ.items() if not k.startswith("XDG_") and k != "UV_LOCKED"}
+    env["HOME"] = str(home)
 
     def chezmoi(*args: str) -> str:
         proc = subprocess.run(
