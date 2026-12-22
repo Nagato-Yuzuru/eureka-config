@@ -71,9 +71,9 @@ repos:
         files: \.ya?ml$
 
       # Pinned by the repo's mise.toml, which the shell may not have activated.
-      - id: jactionlint
-        name: jactionlint
-        entry: mise x -- jactionlint
+      - id: arbitre
+        name: arbitre
+        entry: mise x -- arbitre
         language: system
         pass_filenames: false
         files: ^(\.github/|mise\.toml$)
