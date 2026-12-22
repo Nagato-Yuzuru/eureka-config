@@ -296,14 +296,14 @@ via = "mise"
 completions = { golangci-lint = "golangci-lint completion zsh" }
 
 # GitHub Actions linter (fork of actionlint; nvim lints workflows with it). Not in
-# Mason. Profile fallback: ~/.config/jactionlint/jactionlint.yaml.
-# Pinned: v3 is arbitre, released from the same repository under another signing identity,
-# so `latest` fails verification. v2 gets no more releases; the way forward is arbitre.
-[packages.jactionlint]
+# Mason. Profile fallback: ~/.config/arbitre/arbitre.yaml.
+# The GitHub backend: the registry's packslip one refuses arbitre on a machine that installed
+# jactionlint, whose signer it pinned for the same repository.
+[packages.arbitre]
 on = ["darwin", "linux"]
 via = "mise"
-mise = { version = "2.7.1" }
-completions = { jactionlint = "jactionlint --completion=zsh" }
+mise = { name = "github:jdx/arbitre" }
+completions = { arbitre = "arbitre --completion=zsh" }
 
 [packages.fnox]
 on = ["darwin"]

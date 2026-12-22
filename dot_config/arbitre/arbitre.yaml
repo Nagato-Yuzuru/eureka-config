@@ -1,0 +1,5 @@
+# User-global arbitre config: applies only to a repository without its own
+# .github/arbitre.yaml (or actionlint.yaml); a repository config always wins,
+# and the two are never merged. correctness = the checks of actionlint plus
+# arbitre's bug detectors, without the security/policy rules of `default`.
+profile: correctness
