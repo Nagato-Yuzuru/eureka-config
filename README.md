@@ -28,8 +28,8 @@ make test       # the test suite; PYTEST_ARGS='-k gate' to narrow
 make check      # every prek hook, then the tests
 ```
 
-A commit runs the prek hooks. The tests run in CI, on macOS and in a Fedora
-container.
+A commit runs the prek hooks. CI runs them and the tests on a pull request. Weekly, it
+installs a fresh Fedora machine and runs the tests on macOS, opening an issue on failure.
 
 ## Where things live
 

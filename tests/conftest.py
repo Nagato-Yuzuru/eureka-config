@@ -28,7 +28,8 @@ def chezmoi_source() -> Path:
     """A copy of the source dir to render from. chezmoi stats every entry under --source, and
     test_path_gate's sandbox lives in the repo, so a render over REPO_ROOT trips on links a
     concurrent test is creating or deleting. Dot entries other than .chezmoi* are never
-    deployed and stay behind."""
+    deployed and stay behind, as do the here-document files (sh-thd-*) that the bash of a
+    concurrent test puts in its working directory when it cannot write to /tmp."""
     dst = Path(tempfile.mkdtemp(prefix="chezmoi-source-")) / "source"
     atexit.register(shutil.rmtree, dst.parent, ignore_errors=True)
 
@@ -38,6 +39,7 @@ def chezmoi_source() -> Path:
             n
             for n in names
             if n == "node_modules"
+            or n.startswith("sh-thd-")
             or (at_root and n.startswith(".") and not n.startswith(".chezmoi"))
         }
 
