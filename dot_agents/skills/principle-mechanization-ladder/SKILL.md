@@ -16,16 +16,8 @@ Prose is the enforcement of last resort. To encode a convention, prefer (stronge
 **When you repeat yourself, move the rule down the ladder.** When you catch yourself writing the same instruction a second time, or notice a recurring correction:
 1. Ask: can this be a type, a lint rule, a test, a hook, or a script?
 2. If yes, encode it and delete the instruction.
-3. If no (genuinely requires judgment), make the instruction more prominent and add an example of the failure mode.
+3. If no (genuinely requires judgment), state when it applies and why.
 
 **The instruction is the symptom.** If the fix is structural, only use the structural fix. Don't keep the prose alongside as a second copy.
 
-**Feedback loop:**
-- Capture every correction: when the human intervenes or tests fail, decide if it's a one-off or a pattern.
-- Route to the right layer: one-off → note; recurring fix → lint rule or skill; systemic issue → principle.
-- Close the loop: don't just record — encode it now or create a concrete todo.
-
-**Anti-patterns:**
-- Acknowledging without recording ("I'll keep that in mind" does not persist)
-- Recording without routing (a note about a lint rule that should exist is wasted until the lint rule exists)
-- Fixing without generalizing (fixing one instance while leaving the recurring pattern intact)
+**Route each correction:** one-off → fix it, record nothing; recurring → lint rule or skill; systemic → principle. Encode it now or leave a concrete todo.
