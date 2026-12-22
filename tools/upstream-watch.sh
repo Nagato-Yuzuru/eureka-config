@@ -92,7 +92,8 @@ demote() {
     { print }'
 }
 
-body=$(mktemp)
+# A template, since a bare mktemp ignores TMPDIR on macOS.
+body=$(mktemp "${TMPDIR:-/tmp}/upstream-watch.XXXXXX")
 {
   echo "<!-- upstream-watch base=$base head=$tip -->"
   echo "**[$UPSTREAM]($url)** [\`${base:0:12}...${tip:0:12}\`]($url/compare/$base...$tip)${tag:+ ($tag)}"

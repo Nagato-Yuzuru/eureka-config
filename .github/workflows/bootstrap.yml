@@ -1,13 +1,12 @@
-# A fresh Fedora machine, set up by the README's install steps from this commit's source.
-# Catches what the tests cannot: a package dnf no longer has, a dead COPR, a bootstrap step
-# in the wrong order. Weekly as well, since those break without a commit here.
-#
-# `bootstrap` is a required check, so it reports on every pull request: one that touches no
-# deployed file passes it without the slow run.
+# The weekly checks, too slow for a pull request to wait on. A fresh Fedora machine, set up by
+# the README's install steps from this commit's source, catches what the tests cannot: a
+# package dnf no longer has, a dead COPR, a bootstrap step in the wrong order. The test suite
+# on macOS catches what the runner image of ci.yml hides: bash 3.2 and the BSD tools. A
+# scheduled failure opens an issue, and the next scheduled success closes it. To try a branch:
+# `gh workflow run bootstrap --ref <branch>`.
 name: bootstrap
 
 "on":
-  pull_request: {}
   schedule:
     - cron: "17 5 * * 1"
   workflow_dispatch: {}
@@ -19,33 +18,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  changes:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-      pull-requests: read
-    outputs:
-      deploy: ${{ steps.diff.outputs.deploy }}
-    steps:
-      - id: diff
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          PR: ${{ github.event.pull_request.number }}
-        run: |
-          deploy=true
-          if [[ -n "$PR" ]]; then
-            files=$(gh pr diff "$PR" --name-only)
-            grep -qE '^(\.chezmoi|\.chezmoidata/|\.chezmoitemplates/|dot_|run_|Makefile$|tools/inventory/|pyproject\.toml$|uv\.lock$|\.python-version$|README\.md$|\.github/workflows/bootstrap\.yml$)' <<<"$files" || deploy=false
-          fi
-          echo "deploy=$deploy" >> "$GITHUB_OUTPUT"
-
-  # Not `fedora`: ci.yml's required check has that name, and a skipped job here would
-  # report under it as a pass.
   fresh-install:
-    needs: changes
-    if: needs.changes.outputs.deploy == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -101,15 +74,52 @@ jobs:
           chezmoi status --exclude=always
           chezmoi verify --exclude=always
 
-  bootstrap:
-    needs: [changes, fresh-install]
-    if: always()
+  macos:
+    runs-on: macos-latest
+    env:
+      UV_LOCKED: "1"
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Install the tools the hooks and templates call
+        run: brew install chezmoi shellcheck grep
+      - run: make test
+
+  report:
+    needs: [fresh-install, macos]
+    if: ${{ !cancelled() && github.event_name == 'schedule' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      LABEL: bootstrap
+      RESULT: >-
+        ${{ contains(needs.*.result, 'failure') && 'failure'
+        || (contains(needs.*.result, 'cancelled') && 'cancelled' || 'success') }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
-      - env:
-          CHANGES: ${{ needs.changes.result }}
-          INSTALL: ${{ needs.fresh-install.result }}
+      - name: Open, update or close the issue
         run: |
-          echo "changes: $CHANGES, fresh-install: $INSTALL"
-          [[ "$CHANGES" == success && "$INSTALL" =~ ^(success|skipped)$ ]]
+          open=$(gh issue list --label "$LABEL" --state open --limit 1 --json number --jq '.[0].number // empty')
+          case "$RESULT" in
+          success)
+            [[ -z "$open" ]] || gh issue close "$open" --comment "Passes again: $RUN_URL"
+            ;;
+          failure)
+            if [[ -n "$open" ]]; then
+              gh issue comment "$open" --body "Still failing: $RUN_URL"
+            else
+              gh label create "$LABEL" --color ededed --force
+              gh issue create --title "The weekly checks fail" \
+                --label "$LABEL" --body "The fresh Fedora install or the macOS tests failed: $RUN_URL"
+            fi
+            ;;
+          esac
