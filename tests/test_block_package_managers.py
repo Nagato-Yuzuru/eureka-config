@@ -1,5 +1,5 @@
 """Executable spec for dot_claude/hooks/executable_block-package-managers.sh, the PreToolUse
-hook that refuses npm/npx (pnpm and deno replace them) and the Python installers — pip,
+hook that refuses npm/npx (pnpm replaces them) and the Python installers — pip,
 virtualenv, poetry, python -m pip/venv/ensurepip (uv replaces them) — in shell commands.
 
 Runs every rule case against both wire protocols:
@@ -102,7 +102,7 @@ BLOCKED = [
 
 ALLOWED = [
     "pnpm install",
-    "deno run npm:prettier",
+    "pnpm dlx prettier",
     "echo 'npm install'",
     'echo "run npx later"',
     "ls  # npm would be wrong here",
