@@ -71,7 +71,6 @@ def deny_reason(proc: subprocess.CompletedProcess, protocol: str = "claude") -> 
 LOCKFILES = {
     "uv.lock": "uv lock",
     "pnpm-lock.yaml": "pnpm install",
-    "deno.lock": "deno install",
     "Cargo.lock": "cargo update",
     "go.sum": "go mod tidy",
     "mise.lock": "mise lock",

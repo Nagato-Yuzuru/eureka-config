@@ -275,11 +275,6 @@ mise.version = "1.14.5"
 on = ["darwin", "linux"]
 via = "mise"
 
-[packages.deno]
-on = ["darwin", "linux"]
-via = "mise"
-completions = { deno = "deno completions zsh" }
-
 [packages.node]
 on = ["darwin", "linux"]
 via = "mise"

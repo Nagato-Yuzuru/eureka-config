@@ -61,7 +61,6 @@ fi
 case "${path##*/}" in
 uv.lock) regen="uv lock (or uv add / uv remove / uv sync)" ;;
 pnpm-lock.yaml) regen="pnpm install (or pnpm add / pnpm remove)" ;;
-deno.lock) regen="deno install" ;;
 Cargo.lock) regen="cargo update (or cargo add / cargo remove)" ;;
 go.sum) regen="go mod tidy" ;;
 mise.lock) regen="mise lock" ;;

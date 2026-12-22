@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # PreToolUse hook: block the package managers that bypass the chosen toolchains in shell
-# commands — npm/npx (pnpm and deno replace them) and the Python installers: pip,
+# commands — npm/npx (pnpm replaces them) and the Python installers: pip,
 # virtualenv, poetry, and python -m pip/venv/ensurepip (uv replaces them). Running python
 # itself passes: stdlib code installs nothing, and code that needs a package fails on the
 # import, whose fix is an install this hook stops.
@@ -105,7 +105,7 @@ Use instead:
   npm install  → pnpm install
   npm run X    → pnpm run X
   npm add X    → pnpm add X
-  npx X        → pnpm dlx X  (or  deno run npm:X  for non-interactive tools)
+  npx X        → pnpm dlx X
 
 This is enforced by user policy."
 fi

@@ -10,7 +10,7 @@
 .history/
 # Built Visual Studio Code Extensions
 *.vsix
-### Deno template
+### Common
 /.idea/
 /.vscode/
 node_modules
